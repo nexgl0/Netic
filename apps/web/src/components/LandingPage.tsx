@@ -55,9 +55,7 @@ export function LandingPage({
           </button>
         </nav>
 
-        <button type="button" className="hero-nav-cta" onClick={onEnterTrade}>
-          Trade
-        </button>
+        <div aria-hidden="true" />
       </header>
 
       {/* Main Split Editorial Stage */}
@@ -115,18 +113,6 @@ export function LandingPage({
 
         {/* Right Floating Frosted Glass Telemetry */}
         <aside className="hero-right">
-          <button
-            type="button"
-            className="hero-status-pill"
-            onClick={onEnterTrade}
-            title="Live Elysium Mainnet 100ms block rail"
-          >
-            <span className="hero-dot-live" aria-hidden="true" />
-            <span>
-              {network === "mainnet" ? "Elysium · 100ms live" : "Elysium Testnet · 100ms"}
-            </span>
-          </button>
-
           <button
             type="button"
             className="hero-glass-card"
