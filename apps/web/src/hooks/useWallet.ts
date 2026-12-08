@@ -396,9 +396,45 @@ export function useWallet(network: NetworkMode) {
     }));
   }, []);
 
+  const disconnectWallet = useCallback(async () => {
+    try {
+      window.localStorage.setItem(WALLET_AUTOCONNECT_KEY, "false");
+    } catch {
+      // Ignore storage errors
+    }
+    saveSession(null);
+
+    // Best-effort EIP-2255 permission revoke (supported by Rabby & MetaMask)
+    if (window.ethereum) {
+      try {
+        await window.ethereum.request({
+          method: "wallet_revokePermissions",
+          params: [{ eth_accounts: {} }]
+        });
+      } catch {
+        // Wallet may not implement wallet_revokePermissions; local disconnect still applies
+      }
+    }
+
+    setState((s) => ({
+      ...s,
+      address: null,
+      chainId: null,
+      isDemo: false,
+      depositProxy: null,
+      sessionKeyAddress: null,
+      sessionKeySignature: null,
+      sessionKeyExpiresAt: null,
+      connecting: false,
+      signingSession: false,
+      error: null
+    }));
+  }, []);
+
   return {
     wallet: state,
     connectWallet,
+    disconnectWallet,
     switchToElysium,
     registerSessionKey,
     revokeLocalSessionKey

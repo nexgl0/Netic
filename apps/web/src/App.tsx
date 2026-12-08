@@ -81,6 +81,7 @@ export function App() {
   const {
     wallet,
     connectWallet,
+    disconnectWallet,
     switchToElysium,
     registerSessionKey,
     revokeLocalSessionKey
@@ -423,6 +424,7 @@ export function App() {
           onOpenDeposit={() => setDepositModalOpen(true)}
           onOpenWithdraw={() => setWithdrawModalOpen(true)}
           onConnect={connectWallet}
+          onDisconnect={disconnectWallet}
           onSwitchElysium={switchToElysium}
           onRegisterSessionKey={registerSessionKey}
         />

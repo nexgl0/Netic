@@ -351,15 +351,29 @@ textarea {
   border-color: #f8f3ea;
 }
 
-.header-wallet-pill {
-  height: 36px;
+.header-wallet-wrap {
+  position: relative;
   flex: 1;
   min-width: 156px;
+  display: flex;
+}
+
+.header-wallet-pill {
+  height: 36px;
+  width: 100%;
   justify-content: flex-start;
   gap: 8px;
-  padding: 0 10px 0 6px;
+  padding: 0 9px 0 6px;
   font-size: 12.5px;
   border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.header-wallet-pill:hover,
+.header-wallet-pill.open {
+  border-color: rgba(239, 231, 218, 0.55);
+  background: rgba(239, 231, 218, 0.16);
 }
 
 .header-wallet-avatar {
@@ -373,10 +387,85 @@ textarea {
 .header-wallet-addr {
   flex: 1;
   min-width: 0;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   letter-spacing: 0.01em;
+}
+
+.header-wallet-chevron {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: 0.72;
+  transition: transform 0.15s ease;
+}
+
+.header-wallet-pill.open .header-wallet-chevron {
+  transform: rotate(180deg);
+}
+
+.header-wallet-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 196px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #0a271e;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 14px 34px rgba(3, 14, 10, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+
+.header-wallet-menu-addr {
+  padding: 6px 10px 7px;
+  font-size: 11px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 3px;
+}
+
+.header-wallet-menu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--bone);
+  text-decoration: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.header-wallet-menu-item:hover {
+  background: rgba(239, 231, 218, 0.1);
+}
+
+.header-wallet-menu-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+.header-wallet-menu-item.danger {
+  color: #ff6b5f;
+  font-weight: 600;
+}
+
+.header-wallet-menu-item.danger:hover {
+  background: rgba(232, 57, 43, 0.16);
+  color: #ff867c;
 }
 
 .nav-tabs {
