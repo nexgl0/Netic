@@ -53,7 +53,7 @@ export function FastBridgePanel({
   const hasElysiumBridge = Boolean(deployed.usdc && deployed.fastBridge);
 
   const [rail, setRail] = useState<MainnetDepositRail>(
-    network === "mainnet" && !hasElysiumBridge ? "hyperevm" : "elysium"
+    network === "mainnet" && hasElysiumBridge ? "elysium" : "hyperevm"
   );
   const [amountStr, setAmountStr] = useState("50");
   const [isFirstDeposit, setIsFirstDeposit] = useState(false);

@@ -1,0 +1,36 @@
+{
+  "network": "mainnet",
+  "chainId": 99901,
+  "rpcUrl": "https://rpc.elysium.kinetiq.xyz",
+  "explorer": "https://elysium.kinetiq.xyz/explorer",
+  "deployedAt": "2026-12-08T11:43:42.899Z",
+  "deployer": "0x2E72b7c95B0e416939a831f6Ce086005c482F4C8",
+  "roles": {
+    "attestor": "0x2E72b7c95B0e416939a831f6Ce086005c482F4C8",
+    "feeRecipient": "0x2E72b7c95B0e416939a831f6Ce086005c482F4C8",
+    "keeper": "0x2E72b7c95B0e416939a831f6Ce086005c482F4C8",
+    "papertradeBuilder": "0x2E72b7c95B0e416939a831f6Ce086005c482F4C8"
+  },
+  "contracts": {
+    "usdc": {
+      "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+      "txHash": null,
+      "blockNumber": null
+    },
+    "elysiumFastBridge": {
+      "address": "0xa3dea8d18052f0e0f3f4ccb28ab9acc77af3895c",
+      "txHash": "0x715cc5d40df0925aadf9a6d3e92c9c277661eca74abbf9dd1e42767f0710d229",
+      "blockNumber": 20027805
+    },
+    "conditionalOrderRegistry": {
+      "address": "0xfed336e864f0be654c834d4a05715b1454a12ff1",
+      "txHash": "0x4a8bb9f1f7be228a7a585a04133c560276617a96dedc7a242296a765c50d0381",
+      "blockNumber": 20027810
+    },
+    "builderFeeTracker": {
+      "address": "0x49207c97cc9592c9ce06678b4e6f79f63c59325b",
+      "txHash": "0x2ffda0fb04361b3fbb51738161f607d843b96e98dd84ba2bd3681b2e387437e3",
+      "blockNumber": 20027814
+    }
+  }
+}

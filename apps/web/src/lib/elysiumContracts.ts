@@ -40,15 +40,19 @@ export function getDeployedElysiumAddresses(
 ): DeployedElysiumAddresses {
   if (network === "mainnet") {
     return {
-      // Strictly Mainnet-only env vars — never leak Testnet 99801 addresses onto Mainnet 99901
+      // Strictly Mainnet-only env vars falling back to live deployed Elysium Mainnet (99901) contracts
       usdc:
         parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_USDC_ADDRESS) ??
         (ELYSIUM_MAINNET_CONTRACTS.usdc as Address),
-      fastBridge: parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_FAST_BRIDGE_ADDRESS),
-      orderRegistry: parseAddr(
-        import.meta.env.VITE_ELYSIUM_MAINNET_CONDITIONAL_ORDER_REGISTRY_ADDRESS
-      ),
-      builderTracker: parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_BUILDER_FEE_TRACKER_ADDRESS)
+      fastBridge:
+        parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_FAST_BRIDGE_ADDRESS) ??
+        (ELYSIUM_MAINNET_CONTRACTS.fastBridge as Address),
+      orderRegistry:
+        parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_CONDITIONAL_ORDER_REGISTRY_ADDRESS) ??
+        (ELYSIUM_MAINNET_CONTRACTS.conditionalOrderRegistry as Address),
+      builderTracker:
+        parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_BUILDER_FEE_TRACKER_ADDRESS) ??
+        (ELYSIUM_MAINNET_CONTRACTS.builderFeeTracker as Address)
     };
   }
   return {

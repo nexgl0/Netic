@@ -94,11 +94,14 @@ export const PAPERTRADE_MAINNET_CONTRACTS = {
 } as const;
 
 /**
- * Official verified core token contracts on Elysium Mainnet (Chain 99901).
+ * Official verified core & Netic deployed contracts on Elysium Mainnet (Chain 99901).
  */
 export const ELYSIUM_MAINNET_CONTRACTS = {
   usdc: "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
-  whype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+  whype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+  fastBridge: "0xa3dea8d18052f0e0f3f4ccb28ab9acc77af3895c",
+  conditionalOrderRegistry: "0xfed336e864f0be654c834d4a05715b1454a12ff1",
+  builderFeeTracker: "0x49207c97cc9592c9ce06678b4e6f79f63c59325b"
 } as const;
 
 export const HYPERLIQUID_ENDPOINTS = {

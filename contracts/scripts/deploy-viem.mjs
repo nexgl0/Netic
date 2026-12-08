@@ -260,36 +260,58 @@ async function main() {
   fs.writeFileSync(outPath, JSON.stringify(manifest, null, 2), "utf8");
 
   // Sync addresses to root .env and apps/web/.env.local
-  upsertEnvVars(ROOT_ENV_PATH, {
-    EPB_NETWORK: targetArg,
-    ELYSIUM_RPC_URL: rpcUrl,
-    ELYSIUM_USDC_ADDRESS: usdcDep.address,
-    ELYSIUM_FAST_BRIDGE_ADDRESS: bridgeDep.address,
-    ELYSIUM_CONDITIONAL_ORDER_REGISTRY_ADDRESS: registryDep.address,
-    ELYSIUM_BUILDER_FEE_TRACKER_ADDRESS: trackerDep.address,
-    PAPERTRADE_BUILDER_ADDRESS: ptBuilder
-  });
+  if (targetArg === "mainnet") {
+    upsertEnvVars(ROOT_ENV_PATH, {
+      EPB_NETWORK: "mainnet",
+      ELYSIUM_RPC_URL: rpcUrl,
+      ELYSIUM_MAINNET_USDC_ADDRESS: usdcDep.address,
+      ELYSIUM_USDC_ADDRESS: usdcDep.address,
+      ELYSIUM_FAST_BRIDGE_ADDRESS: bridgeDep.address,
+      ELYSIUM_CONDITIONAL_ORDER_REGISTRY_ADDRESS: registryDep.address,
+      ELYSIUM_BUILDER_FEE_TRACKER_ADDRESS: trackerDep.address,
+      PAPERTRADE_BUILDER_ADDRESS: ptBuilder
+    });
 
-  upsertEnvVars(WEB_ENV_LOCAL_PATH, {
-    VITE_EPB_NETWORK: targetArg,
-    VITE_SOLVER_API_URL: "http://localhost:8787",
-    VITE_ELYSIUM_USDC_ADDRESS: usdcDep.address,
-    VITE_ELYSIUM_FAST_BRIDGE_ADDRESS: bridgeDep.address,
-    VITE_ELYSIUM_CONDITIONAL_ORDER_REGISTRY_ADDRESS: registryDep.address,
-    VITE_ELYSIUM_BUILDER_FEE_TRACKER_ADDRESS: trackerDep.address,
-    VITE_PAPERTRADE_BUILDER_ADDRESS: ptBuilder
-  });
+    upsertEnvVars(WEB_ENV_LOCAL_PATH, {
+      VITE_EPB_NETWORK: "mainnet",
+      VITE_SOLVER_API_URL: "http://localhost:8787",
+      VITE_ELYSIUM_MAINNET_USDC_ADDRESS: usdcDep.address,
+      VITE_ELYSIUM_MAINNET_FAST_BRIDGE_ADDRESS: bridgeDep.address,
+      VITE_ELYSIUM_MAINNET_CONDITIONAL_ORDER_REGISTRY_ADDRESS: registryDep.address,
+      VITE_ELYSIUM_MAINNET_BUILDER_FEE_TRACKER_ADDRESS: trackerDep.address,
+      VITE_PAPERTRADE_BUILDER_ADDRESS: ptBuilder
+    });
+  } else {
+    upsertEnvVars(ROOT_ENV_PATH, {
+      EPB_NETWORK: targetArg,
+      ELYSIUM_RPC_URL: rpcUrl,
+      ELYSIUM_USDC_ADDRESS: usdcDep.address,
+      ELYSIUM_FAST_BRIDGE_ADDRESS: bridgeDep.address,
+      ELYSIUM_CONDITIONAL_ORDER_REGISTRY_ADDRESS: registryDep.address,
+      ELYSIUM_BUILDER_FEE_TRACKER_ADDRESS: trackerDep.address,
+      PAPERTRADE_BUILDER_ADDRESS: ptBuilder
+    });
+
+    upsertEnvVars(WEB_ENV_LOCAL_PATH, {
+      VITE_EPB_NETWORK: targetArg,
+      VITE_SOLVER_API_URL: "http://localhost:8787",
+      VITE_ELYSIUM_USDC_ADDRESS: usdcDep.address,
+      VITE_ELYSIUM_FAST_BRIDGE_ADDRESS: bridgeDep.address,
+      VITE_ELYSIUM_CONDITIONAL_ORDER_REGISTRY_ADDRESS: registryDep.address,
+      VITE_ELYSIUM_BUILDER_FEE_TRACKER_ADDRESS: trackerDep.address,
+      VITE_PAPERTRADE_BUILDER_ADDRESS: ptBuilder
+    });
+  }
 
   console.log("\n============================================================");
   console.log("DEPLOYMENT COMPLETE!");
   console.log(`Manifest saved: ${outPath}`);
   console.log(`Explorer links:`);
-  console.log(`  MockUSDC:                 ${net.explorer}/address/${usdcDep.address}`);
+  console.log(`  ${targetArg === "mainnet" ? "USDC (Real)" : "MockUSDC"}:                 ${net.explorer}/address/${usdcDep.address}`);
   console.log(`  ElysiumFastBridge:        ${net.explorer}/address/${bridgeDep.address}`);
   console.log(`  ConditionalOrderRegistry: ${net.explorer}/address/${registryDep.address}`);
   console.log(`  BuilderFeeTracker:        ${net.explorer}/address/${trackerDep.address}`);
   console.log("\nSynced addresses into .env and apps/web/.env.local.");
-  console.log("Next: run `npm.cmd run smoke:testnet` to verify live on-chain bridge + TP/SL transactions!");
   console.log("============================================================");
 }
 
