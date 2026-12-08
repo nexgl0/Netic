@@ -14,8 +14,35 @@ import { WalletView } from "./components/WalletView";
 import { DocsView } from "./components/DocsView";
 import { HyperliquidChart } from "./components/HyperliquidChart";
 import { WithdrawModal, type WithdrawChainId } from "./components/WithdrawModal";
+import { LandingPage } from "./components/LandingPage";
 import { useWallet } from "./hooks/useWallet";
 import { useMarketData } from "./hooks/useMarketData";
+
+type AppRoute = "landing" | "terminal" | "wallet" | "risk" | "docs";
+
+function parsePathname(pathname: string): AppRoute {
+  const clean = pathname.replace(/\/+$/, "").toLowerCase();
+  if (clean === "/trade" || clean === "/terminal") return "terminal";
+  if (clean === "/wallet") return "wallet";
+  if (clean === "/dashboard" || clean === "/risk") return "risk";
+  if (clean === "/docs") return "docs";
+  return "landing";
+}
+
+function routeToPathname(route: AppRoute): string {
+  switch (route) {
+    case "terminal":
+      return "/trade";
+    case "wallet":
+      return "/wallet";
+    case "risk":
+      return "/dashboard";
+    case "docs":
+      return "/docs";
+    default:
+      return "/";
+  }
+}
 
 interface PersistedAccountState {
   elysiumUsdc: number;
@@ -75,10 +102,27 @@ export function App() {
     import.meta.env.VITE_EPB_NETWORK === "testnet" ? "testnet" : "mainnet";
   const initialAccountState =
     network === "mainnet" ? MAINNET_DEFAULT_ACCOUNT_STATE : TESTNET_DEFAULT_ACCOUNT_STATE;
-  const [activeTab, setActiveTab] = useState<"terminal" | "wallet" | "risk" | "docs">("terminal");
+  const [route, setRoute] = useState<AppRoute>(() => parsePathname(window.location.pathname));
   const [selectedMarket, setSelectedMarket] = useState<MarketSymbol>("BTC");
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
+
+  const navigate = (next: AppRoute) => {
+    setRoute(next);
+    const targetPath = routeToPathname(next);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, "", targetPath);
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => setRoute(parsePathname(window.location.pathname));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const activeTab: "terminal" | "wallet" | "risk" | "docs" =
+    route === "landing" ? "terminal" : route;
 
   const [elysiumUsdc, setElysiumUsdc] = useState(initialAccountState.elysiumUsdc);
   const [papertradeUsdc, setPapertradeUsdc] = useState(initialAccountState.papertradeUsdc);
@@ -340,17 +384,28 @@ export function App() {
     );
   };
 
+  if (route === "landing") {
+    return (
+      <LandingPage
+        network={network}
+        ticks={ticks}
+        onEnterTrade={() => navigate("terminal")}
+        onEnterDocs={() => navigate("docs")}
+      />
+    );
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Primary Navigation">
-        <div className="sidebar-brand" onClick={() => setActiveTab("terminal")} title="Netic">
+        <div className="sidebar-brand" onClick={() => navigate("landing")} title="Back to Netic Home">
           <img src="/netic-logo.jpg" alt="Netic Logo" className="sidebar-logo" />
         </div>
 
         <nav className="sidebar-nav">
           <button
             className={`sidebar-item ${activeTab === "terminal" ? "active" : ""}`}
-            onClick={() => setActiveTab("terminal")}
+            onClick={() => navigate("terminal")}
           >
             <svg
               className="sidebar-icon"
@@ -370,7 +425,7 @@ export function App() {
 
           <button
             className={`sidebar-item ${activeTab === "wallet" ? "active" : ""}`}
-            onClick={() => setActiveTab("wallet")}
+            onClick={() => navigate("wallet")}
           >
             <svg
               className="sidebar-icon"
@@ -390,7 +445,7 @@ export function App() {
 
           <button
             className={`sidebar-item ${activeTab === "risk" ? "active" : ""}`}
-            onClick={() => setActiveTab("risk")}
+            onClick={() => navigate("risk")}
           >
             <svg
               className="sidebar-icon"
@@ -411,7 +466,7 @@ export function App() {
 
           <button
             className={`sidebar-item ${activeTab === "docs" ? "active" : ""}`}
-            onClick={() => setActiveTab("docs")}
+            onClick={() => navigate("docs")}
           >
             <svg
               className="sidebar-icon"
