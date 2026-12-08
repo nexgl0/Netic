@@ -389,7 +389,10 @@ export function App() {
       <LandingPage
         network={network}
         ticks={ticks}
-        onEnterTrade={() => navigate("terminal")}
+        onEnterTrade={(sym) => {
+          if (sym) setSelectedMarket(sym);
+          navigate("terminal");
+        }}
         onEnterWallet={() => navigate("wallet")}
         onEnterDashboard={() => navigate("risk")}
         onEnterDocs={() => navigate("docs")}

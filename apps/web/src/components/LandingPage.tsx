@@ -1,10 +1,11 @@
-import type { MarketSymbol, NetworkMode } from "@epb/sdk";
+import { useEffect, useState } from "react";
+import { HYPERLIQUID_ENDPOINTS, type MarketSymbol, type NetworkMode } from "@epb/sdk";
 import type { LiveBboTick } from "../hooks/useMarketData";
 
 interface LandingPageProps {
   network: NetworkMode;
   ticks: Record<MarketSymbol, LiveBboTick>;
-  onEnterTrade: () => void;
+  onEnterTrade: (market?: MarketSymbol) => void;
   onEnterWallet: () => void;
   onEnterDashboard: () => void;
   onEnterDocs: () => void;
@@ -20,15 +21,65 @@ export function LandingPage({
 }: LandingPageProps) {
   const btc = ticks.BTC;
   const eth = ticks.ETH;
+  const [dayChangePct, setDayChangePct] = useState<Record<MarketSymbol, number | null>>({
+    BTC: null,
+    ETH: null
+  });
+
+  // Live 24h % change for BTC & ETH straight from Hyperliquid Mainnet metaAndAssetCtxs
+  useEffect(() => {
+    let cancelled = false;
+    const load24h = async () => {
+      try {
+        const resp = await fetch(HYPERLIQUID_ENDPOINTS.mainnet.info, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "metaAndAssetCtxs" })
+        });
+        if (!resp.ok || cancelled) return;
+        const json = (await resp.json()) as [
+          { universe: Array<{ name: string }> },
+          Array<{ prevDayPx?: string; midPx?: string; markPx?: string }>
+        ];
+        const universe = json?.[0]?.universe ?? [];
+        const ctxs = json?.[1] ?? [];
+        const next: Record<MarketSymbol, number | null> = { BTC: null, ETH: null };
+        for (const sym of ["BTC", "ETH"] as MarketSymbol[]) {
+          const idx = universe.findIndex((u) => u.name === sym);
+          if (idx >= 0 && ctxs[idx]) {
+            const prev = Number(ctxs[idx].prevDayPx);
+            const cur = Number(ctxs[idx].midPx || ctxs[idx].markPx || ticks[sym].mid);
+            if (Number.isFinite(prev) && prev > 0 && Number.isFinite(cur)) {
+              next[sym] = ((cur - prev) / prev) * 100;
+            }
+          }
+        }
+        if (!cancelled) setDayChangePct(next);
+      } catch {
+        // Keep previous 24h values on transient error
+      }
+    };
+    void load24h();
+    const timer = window.setInterval(() => void load24h(), 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const formattedBtc =
     btc.mid > 0
-      ? `$${Math.round(btc.mid).toLocaleString("en-US")}`
+      ? `$${btc.mid.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
       : "$—";
   const formattedEth =
     eth.mid > 0
       ? `$${eth.mid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : "$—";
+
+  const formatPct = (val: number | null) => {
+    if (val === null || !Number.isFinite(val)) return "—";
+    return `${val >= 0 ? "+" : ""}${val.toFixed(2)}%`;
+  };
 
   return (
     <div className="hero-root">
@@ -51,7 +102,7 @@ export function LandingPage({
         </a>
 
         <nav className="hero-nav-links" aria-label="Landing Navigation">
-          <button type="button" className="hero-nav-link" onClick={onEnterTrade}>
+          <button type="button" className="hero-nav-link" onClick={() => onEnterTrade()}>
             Trade
           </button>
           <button type="button" className="hero-nav-link" onClick={onEnterWallet}>
@@ -94,7 +145,7 @@ export function LandingPage({
             </p>
 
             <div className="hero-cta-row">
-              <button type="button" className="hero-primary-pill" onClick={onEnterTrade}>
+              <button type="button" className="hero-primary-pill" onClick={() => onEnterTrade()}>
                 <span>Start trading</span>
                 <span className="hero-arrow" aria-hidden="true">
                   →
@@ -118,32 +169,59 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Right Floating Frosted Glass Telemetry */}
+        {/* Right Floating Frosted Glass Dual Market Card (Versi 1) */}
         <aside className="hero-right">
-          <button
-            type="button"
-            className="hero-glass-card"
-            onClick={onEnterTrade}
-            aria-label="Open BTC 1000x Perpetual Terminal"
-          >
-            <div className="hero-card-eyebrow">
-              <span>LIVE</span>
-              <span>·</span>
-              <span>BTC-PERP</span>
-              <span>·</span>
-              <span>HL 1:1</span>
+          <div className="hero-markets-card" aria-label="Live Perpetual Markets">
+            <div className="hero-markets-head">
+              <span>LIVE MARKETS</span>
+              <span className="hero-markets-badge">
+                <span className="hero-markets-dot" aria-hidden="true" />
+                1000×
+              </span>
             </div>
 
-            <div className="hero-card-price-row">
-              <span className="hero-card-price">{formattedBtc}</span>
-              <span className="hero-card-unit">/ 1000×</span>
-            </div>
+            <button
+              type="button"
+              className="hero-market-row hero-market-row-divider"
+              onClick={() => onEnterTrade("BTC")}
+            >
+              <div className="hero-market-left">
+                <span className="hero-market-pair">BTC-PERP</span>
+                <span className="hero-market-sub">0% funding</span>
+              </div>
+              <div className="hero-market-right">
+                <span className="hero-market-px">{formattedBtc}</span>
+                <span
+                  className={`hero-market-pct ${
+                    (dayChangePct.BTC ?? 0) >= 0 ? "up" : "down"
+                  }`}
+                >
+                  {formatPct(dayChangePct.BTC)}
+                </span>
+              </div>
+            </button>
 
-            <div className="hero-card-foot">
-              <span className="hero-dot-soft" aria-hidden="true" />
-              <span>ETH {formattedEth} · Safe-SL active</span>
-            </div>
-          </button>
+            <button
+              type="button"
+              className="hero-market-row"
+              onClick={() => onEnterTrade("ETH")}
+            >
+              <div className="hero-market-left">
+                <span className="hero-market-pair">ETH-PERP</span>
+                <span className="hero-market-sub">0% slippage</span>
+              </div>
+              <div className="hero-market-right">
+                <span className="hero-market-px">{formattedEth}</span>
+                <span
+                  className={`hero-market-pct ${
+                    (dayChangePct.ETH ?? 0) >= 0 ? "up" : "down"
+                  }`}
+                >
+                  {formatPct(dayChangePct.ETH)}
+                </span>
+              </div>
+            </button>
+          </div>
         </aside>
       </main>
     </div>
