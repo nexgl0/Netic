@@ -8,7 +8,7 @@ pub enum NetworkMode {
     Mainnet,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct EngineConfig {
     pub network: NetworkMode,
     pub port: u16,
@@ -20,12 +20,30 @@ pub struct EngineConfig {
     pub builder_address: String,
     pub fast_bridge_address: Option<String>,
     pub order_registry_address: Option<String>,
+    /// Private key for on-chain confirmFill / markExecuted (redacted in Debug output).
+    pub solver_private_key: Option<String>,
     pub solver_fee_bps: u16,
     pub min_bridge_usdc: f64,
     pub max_order_usdc: f64,
     pub dry_run: bool,
     pub watcher_poll_ms: u64,
     pub feed_poll_ms: u64,
+}
+
+impl std::fmt::Debug for EngineConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EngineConfig")
+            .field("network", &self.network)
+            .field("port", &self.port)
+            .field("elysium_chain_id", &self.elysium_chain_id)
+            .field("elysium_rpc_url", &self.elysium_rpc_url)
+            .field("builder_address", &self.builder_address)
+            .field("fast_bridge_address", &self.fast_bridge_address)
+            .field("order_registry_address", &self.order_registry_address)
+            .field("has_solver_private_key", &self.solver_private_key.is_some())
+            .field("dry_run", &self.dry_run)
+            .finish()
+    }
 }
 
 const ZERO_ADDRESS: &str = "0x0000000000000000000000000000000000000000";
@@ -41,6 +59,26 @@ fn parse_optional_address(key: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+fn parse_optional_private_key(keys: &[&str]) -> Option<String> {
+    for key in keys {
+        if let Ok(val) = env::var(key) {
+            let trimmed = val.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let normalized = if trimmed.starts_with("0x") {
+                trimmed.to_string()
+            } else {
+                format!("0x{trimmed}")
+            };
+            if normalized.len() == 66 {
+                return Some(normalized);
+            }
+        }
+    }
+    None
 }
 
 impl EngineConfig {
@@ -122,6 +160,12 @@ impl EngineConfig {
                 .unwrap_or_else(|| "0x000000000000000000000000000000000000b01d".to_string()),
             fast_bridge_address: parse_optional_address("ELYSIUM_FAST_BRIDGE_ADDRESS"),
             order_registry_address: parse_optional_address("ELYSIUM_CONDITIONAL_ORDER_REGISTRY_ADDRESS"),
+            solver_private_key: parse_optional_private_key(&[
+                "SOLVER_PRIVATE_KEY",
+                "ATTESTOR_PRIVATE_KEY",
+                "KEEPER_PRIVATE_KEY",
+                "DEPLOYER_PRIVATE_KEY",
+            ]),
             solver_fee_bps,
             min_bridge_usdc,
             max_order_usdc,

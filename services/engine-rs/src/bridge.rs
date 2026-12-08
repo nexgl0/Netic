@@ -290,7 +290,6 @@ impl BridgeSolver {
         order
     }
 
-    #[allow(dead_code)]
     pub fn mark_filled(
         &self,
         order_id: &str,

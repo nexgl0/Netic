@@ -49,6 +49,8 @@ pub struct ManagedConditionalOrder {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elysium_create_tx_hash: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub elysium_exec_tx_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub papertrade_close_tx_hash: Option<String>,
 }
 
@@ -162,6 +164,7 @@ impl OrderKeeper {
             executed_at: None,
             execution_price: None,
             elysium_create_tx_hash: None,
+            elysium_exec_tx_hash: None,
             papertrade_close_tx_hash: None,
         };
         guard.orders.insert(id, order.clone());
@@ -203,6 +206,7 @@ impl OrderKeeper {
             executed_at: None,
             execution_price: None,
             elysium_create_tx_hash: Some(elysium_create_tx_hash),
+            elysium_exec_tx_hash: None,
             papertrade_close_tx_hash: None,
         };
         guard.orders.insert(key, order.clone());
@@ -222,6 +226,13 @@ impl OrderKeeper {
 
     pub fn mark_onchain_cancelled(&self, on_chain_order_id: &str) -> bool {
         self.cancel_order(&format!("CHAIN-ORD-{on_chain_order_id}"))
+    }
+
+    pub fn attach_onchain_exec_tx(&self, on_chain_order_id: &str, elysium_exec_tx_hash: String) {
+        let mut guard = self.inner.write().expect("keeper lock poisoned");
+        if let Some(order) = guard.orders.get_mut(&format!("CHAIN-ORD-{on_chain_order_id}")) {
+            order.elysium_exec_tx_hash = Some(elysium_exec_tx_hash);
+        }
     }
 
     pub fn list_orders(&self) -> Vec<ManagedConditionalOrder> {

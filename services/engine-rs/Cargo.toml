@@ -2,10 +2,11 @@
 name = "netic-engine"
 version = "0.1.0"
 edition = "2021"
-description = "Zero-GC-pause Rust Fast-Bridge Solver, 100ms Elysium Conditional Order Keeper & Papertrade Risk Engine for Netic"
+description = "Zero-GC-pause Rust Fast-Bridge Solver, 100ms Elysium Conditional Order Keeper & Alloy On-Chain Signer for Netic"
 license = "MIT"
 
 [dependencies]
+alloy = { version = "1", features = ["contract", "signer-local", "sol-types"] }
 axum = { version = "0.7", features = ["macros"] }
 dotenvy = "0.15"
 futures-util = "0.3"

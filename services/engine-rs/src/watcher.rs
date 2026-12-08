@@ -2,6 +2,7 @@ use crate::bridge::BridgeSolver;
 use crate::config::EngineConfig;
 use crate::keeper::{ConditionalOrderKind, OrderKeeper};
 use crate::math::MarketSymbol;
+use crate::signer::AlloySettlementExecutor;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -96,6 +97,7 @@ pub struct ElysiumRpcWatcher {
     client: Client,
     bridge: Arc<BridgeSolver>,
     keeper: Arc<OrderKeeper>,
+    executor: Arc<AlloySettlementExecutor>,
     state: RwLock<WatcherState>,
 }
 
@@ -104,6 +106,7 @@ impl ElysiumRpcWatcher {
         config: EngineConfig,
         bridge: Arc<BridgeSolver>,
         keeper: Arc<OrderKeeper>,
+        executor: Arc<AlloySettlementExecutor>,
     ) -> Self {
         let client = Client::builder()
             .timeout(Duration::from_secs(10))
@@ -115,6 +118,7 @@ impl ElysiumRpcWatcher {
             client,
             bridge,
             keeper,
+            executor,
             state: RwLock::new(WatcherState {
                 connected: false,
                 latest_block: None,
@@ -268,7 +272,7 @@ impl ElysiumRpcWatcher {
                 .unwrap_or(20) as u16;
 
             let gross_usdc = (gross_raw as f64) / 1_000_000.0;
-            self.bridge.upsert_onchain_order(
+            let tracked = self.bridge.upsert_onchain_order(
                 order_id.to_string(),
                 user.clone(),
                 proxy,
@@ -289,6 +293,25 @@ impl ElysiumRpcWatcher {
                 tx = %log.transaction_hash,
                 "[RustWatcher] Observed BridgeRequested"
             );
+
+            if self.executor.can_write_on_chain() {
+                let exec = Arc::clone(&self.executor);
+                let bridge = Arc::clone(&self.bridge);
+                let tracked_id = tracked.order_id.clone();
+                let req_tx = log.transaction_hash.clone();
+                let fee_bps = self.config.solver_fee_bps.min(max_fee_bps);
+                tokio::spawn(async move {
+                    if let Ok(Some(outcome)) =
+                        exec.confirm_bridge_fill(order_id, fee_bps, &req_tx).await
+                    {
+                        bridge.mark_filled(
+                            &tracked_id,
+                            outcome.hyper_core_tx_hash,
+                            Some(outcome.elysium_fill_tx_hash),
+                        );
+                    }
+                });
+            }
         }
 
         Ok(())

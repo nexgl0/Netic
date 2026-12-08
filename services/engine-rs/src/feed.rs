@@ -1,5 +1,6 @@
 use crate::keeper::{BboTick, OrderKeeper};
 use crate::math::MarketSymbol;
+use crate::signer::AlloySettlementExecutor;
 use reqwest::Client;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -125,7 +126,12 @@ impl HyperliquidFeed {
         })
     }
 
-    pub fn spawn_polling(self: Arc<Self>, keeper: Arc<OrderKeeper>, poll_ms: u64) {
+    pub fn spawn_polling(
+        self: Arc<Self>,
+        keeper: Arc<OrderKeeper>,
+        executor: Arc<AlloySettlementExecutor>,
+        poll_ms: u64,
+    ) {
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(Duration::from_millis(poll_ms.max(200)));
             loop {
@@ -144,6 +150,27 @@ impl HyperliquidFeed {
                                 exec_price = ?ord.execution_price,
                                 "[RustKeeper] Triggered conditional order"
                             );
+                            if executor.can_write_on_chain() {
+                                if let (Some(chain_id_str), Some(exec_px), Some(pt_tx)) = (
+                                    ord.on_chain_order_id.clone(),
+                                    ord.execution_price,
+                                    ord.papertrade_close_tx_hash.clone(),
+                                ) {
+                                    if let Ok(order_id_num) = chain_id_str.parse::<u128>() {
+                                        let exec = Arc::clone(&executor);
+                                        let keeper_ref = Arc::clone(&keeper);
+                                        tokio::spawn(async move {
+                                            if let Ok(Some(tx_hash)) = exec
+                                                .mark_order_executed(order_id_num, exec_px, &pt_tx)
+                                                .await
+                                            {
+                                                keeper_ref
+                                                    .attach_onchain_exec_tx(&chain_id_str, tx_hash);
+                                            }
+                                        });
+                                    }
+                                }
+                            }
                         }
                         let _ = self.tx.send(tick);
                     } else {

@@ -6,6 +6,7 @@ use crate::math::{
     compute_liquidation_metrics, compute_paper_mint, simulate_papertrade_close,
     CloseSimulationInput,
 };
+use crate::signer::AlloySettlementExecutor;
 use crate::watcher::ElysiumRpcWatcher;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -28,6 +29,7 @@ pub struct AppState {
     pub bridge: Arc<BridgeSolver>,
     pub keeper: Arc<OrderKeeper>,
     pub watcher: Arc<ElysiumRpcWatcher>,
+    pub executor: Arc<AlloySettlementExecutor>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -85,7 +87,8 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
                 "blockTimeMs": 1000
             }
         },
-        "watcher": st.watcher.status()
+        "watcher": st.watcher.status(),
+        "signer": st.executor.status()
     }))
 }
 
@@ -113,7 +116,8 @@ async fn risk(State(st): State<AppState>) -> Json<Value> {
             "alerts": []
         },
         "solverInventory": st.bridge.inventory(),
-        "watcher": st.watcher.status()
+        "watcher": st.watcher.status(),
+        "signer": st.executor.status()
     }))
 }
 
@@ -137,7 +141,8 @@ async fn list_bridge_orders(
     Json(json!({
         "orders": st.bridge.list_orders(),
         "inventory": st.bridge.inventory(),
-        "watcher": st.watcher.status()
+        "watcher": st.watcher.status(),
+        "signer": st.executor.status()
     }))
 }
 

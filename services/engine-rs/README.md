@@ -5,6 +5,7 @@ Zero-GC-pause, memory-safe Rust backend engine for **Netic** — designed to pro
 ## Why Rust Here?
 
 - **Deterministic Latency**: No GC pauses between receiving a Hyperliquid BBO tick and firing `OrderKeeper::on_bbo_tick`.
+- **Alloy On-Chain Signer & Serialized Nonce Pipeline**: `src/signer.rs` uses `alloy` (`PrivateKeySigner` + `sol!` ABI codegen + `tokio::sync::Mutex` pending-nonce tracking + in-flight deduplication) to safely sign and broadcast `ElysiumFastBridge.confirmFill(...)` and `ConditionalOrderRegistry.markExecuted(...)` on 100ms Elysium blocks without nonce collisions.
 - **Exact Papertrade Set 2 Math Parity**: `src/math.rs` mirrors `@epb/sdk` (`0.2 bps` deadband, Standard & Off-hours asymmetric impact curves, `~5 bps` hard-bust buffer, `$PAPER` 3-day `5×` insolvency mint curve).
 - **Drop-In API Compatibility**: Exposes the same REST & SSE contract (`/api/health`, `/api/markets`, `/api/risk`, `/api/bridge/quote`, `/api/bridge/orders`, `/api/orders`, `/api/orders/:id`, `/api/simulate/close`, `/api/stream`) so `apps/web` switches to Rust with zero UI changes.
 - **Zero Native OpenSSL Dependencies**: Uses pure-Rust `rustls-tls` for clean builds on Windows, macOS, Linux, and slim Docker containers.
