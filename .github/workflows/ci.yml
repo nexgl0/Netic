@@ -1,0 +1,35 @@
+name: Netic CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build & test @epb/sdk
+        run: npm run test -w @epb/sdk
+
+      - name: Compile & test @epb/contracts (EVM)
+        run: npm run test -w @epb/contracts
+
+      - name: Build & test @epb/solver
+        run: npm run test -w @epb/solver
+
+      - name: Typecheck & build @epb/web
+        run: npm run build -w @epb/web

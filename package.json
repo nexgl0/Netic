@@ -19,6 +19,7 @@
     "mainnet:preflight": "npm run mainnet:preflight -w @epb/contracts",
     "builder:claim": "npm run builder:claim -w @epb/contracts",
     "smoke:testnet": "npm run smoke:testnet -w @epb/contracts",
+    "sync": "node scripts/sync-github.mjs",
     "typecheck": "npm run typecheck -w @epb/sdk && npm run typecheck -w @epb/solver && npm run typecheck -w @epb/web"
   },
   "engines": {
