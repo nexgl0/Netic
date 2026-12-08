@@ -95,9 +95,6 @@ export function LandingPage({
                   →
                 </span>
               </button>
-              <button type="button" className="hero-secondary-link" onClick={onEnterDashboard}>
-                View live telemetry
-              </button>
             </div>
 
             <div className="hero-metrics">
