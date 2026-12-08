@@ -105,7 +105,9 @@ impl EngineConfig {
                     "https://testnet-rpc.elysium.kinetiq.xyz",
                     998,
                     "https://rpc.hyperliquid-testnet.xyz/evm",
-                    "https://api.hyperliquid-testnet.xyz",
+                    // Always default market BBO oracle to Hyperliquid Mainnet for 1:1 parity
+                    // with app.hyperliquid.xyz (overridable via HYPERLIQUID_API_URL).
+                    "https://api.hyperliquid.xyz",
                 ),
             };
 

@@ -3,7 +3,7 @@ import { HYPERLIQUID_ENDPOINTS, type MarketSymbol, type NetworkMode } from "@epb
 import type { LiveBboTick } from "../hooks/useMarketData";
 import type { OpenPosition } from "./TradingPanel";
 
-export type CandleInterval = "15s" | "30s" | "1m" | "5m" | "15m";
+export type CandleInterval = "1m" | "5m" | "15m" | "1h" | "4h";
 
 interface Candle {
   t: number; // open time ms
@@ -23,11 +23,11 @@ interface HyperliquidChartProps {
 }
 
 const INTERVAL_MS: Record<CandleInterval, number> = {
-  "15s": 15_000,
-  "30s": 30_000,
   "1m": 60_000,
   "5m": 5 * 60_000,
-  "15m": 15 * 60_000
+  "15m": 15 * 60_000,
+  "1h": 60 * 60_000,
+  "4h": 4 * 60 * 60_000
 };
 
 const MAX_HISTORY = 3000;
@@ -61,42 +61,6 @@ function buildFallbackCandles(mid: number, interval: CandleInterval): Candle[] {
   return arr;
 }
 
-function subdivideOneMinuteCandles(oneMin: Candle[], subInterval: "15s" | "30s"): Candle[] {
-  const parts = subInterval === "15s" ? 4 : 2;
-  const step = INTERVAL_MS[subInterval];
-  const out: Candle[] = [];
-
-  for (const c of oneMin) {
-    const range = Math.max(c.h - c.l, c.o * 0.00005);
-    let prev = c.o;
-    for (let k = 0; k < parts; k++) {
-      const t = c.t + k * step;
-      const isLast = k === parts - 1;
-      const frac = (k + 1) / parts;
-      const wobble = Math.sin((c.t / 60_000 + k) * 1.9) * range * 0.22;
-      const targetClose = isLast
-        ? c.c
-        : Math.min(c.h, Math.max(c.l, c.o + (c.c - c.o) * frac + wobble));
-      const subH = Math.min(c.h, Math.max(prev, targetClose) + range * (k === 1 ? 0.35 : 0.15));
-      const subL = Math.max(
-        c.l,
-        Math.min(prev, targetClose) - range * (k === parts - 2 ? 0.35 : 0.15)
-      );
-      out.push({
-        t,
-        o: prev,
-        h: k === 1 ? Math.max(subH, c.h) : subH,
-        l: k === 0 ? Math.min(subL, c.l) : subL,
-        c: targetClose,
-        v: c.v / parts
-      });
-      prev = targetClose;
-    }
-  }
-
-  return out.slice(-MAX_HISTORY);
-}
-
 /**
  * Aggregates candles into at most MAX_RENDERED_BARS true OHLC composite candles
  * when zoomed far out (e.g. 500..3000 candles) so rendering stays crisp and 60fps.
@@ -127,7 +91,7 @@ function downsampleOhlc(slice: Candle[], maxBars: number): Candle[] {
   return out;
 }
 
-function formatTime(ms: number, interval: CandleInterval, showDate = false): string {
+function formatTime(ms: number, _interval: CandleInterval, showDate = false): string {
   const d = new Date(ms);
   const hh = String(d.getUTCHours()).padStart(2, "0");
   const mm = String(d.getUTCMinutes()).padStart(2, "0");
@@ -136,15 +100,11 @@ function formatTime(ms: number, interval: CandleInterval, showDate = false): str
     const day = String(d.getUTCDate()).padStart(2, "0");
     return `${mon}/${day} ${hh}:${mm}`;
   }
-  if (interval === "15s" || interval === "30s") {
-    const ss = String(d.getUTCSeconds()).padStart(2, "0");
-    return `${hh}:${mm}:${ss}`;
-  }
   return `${hh}:${mm}`;
 }
 
 export function HyperliquidChart({
-  network,
+  network: _network,
   market,
   onSelectMarket,
   ticks,
@@ -173,10 +133,11 @@ export function HyperliquidChart({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [dropdownOpen]);
 
-  // Fetch live 24h % change for BTC and ETH from Hyperliquid metaAndAssetCtxs
+  // Fetch live 24h % change for BTC and ETH from Hyperliquid Mainnet metaAndAssetCtxs
+  // (Always Mainnet so chart prices, candles & 24h % stay 1:1 with app.hyperliquid.xyz)
   useEffect(() => {
     let cancelled = false;
-    const infoUrl = HYPERLIQUID_ENDPOINTS[network].info;
+    const infoUrl = HYPERLIQUID_ENDPOINTS.mainnet.info;
 
     const load24hChanges = async () => {
       try {
@@ -216,7 +177,7 @@ export function HyperliquidChart({
       cancelled = true;
       window.clearInterval(t);
     };
-  }, [network]);
+  }, []);
 
   // Interactive Zoom & Pan state
   const [visibleCount, setVisibleCount] = useState(DEFAULT_VISIBLE); // X-axis zoom
@@ -246,32 +207,29 @@ export function HyperliquidChart({
     resetView();
   }, [market, interval]);
 
-  // Fetch Hyperliquid historical candles once (full 3,000 history), then lightweight delta sync
-  // every 15s (last 12 candles only) to avoid Hyperliquid public API 429 rate limits.
+  // Fetch Hyperliquid Mainnet historical candles + live 1:1 WebSocket `candle` stream
+  // so every OHLCV candle (open, high, low, close, wick, timestamp) matches app.hyperliquid.xyz 1:1.
   const usingFallbackRef = useRef(false);
+  const lastWsCandleAtRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
-    const infoUrl = HYPERLIQUID_ENDPOINTS[network].info;
-    const isSubMinute = interval === "15s" || interval === "30s";
-    const apiInterval = isSubMinute ? "1m" : interval;
-    const fullApiCandles =
-      interval === "15s"
-        ? Math.ceil(MAX_HISTORY / 4) + 3
-        : interval === "30s"
-          ? Math.ceil(MAX_HISTORY / 2) + 3
-          : MAX_HISTORY + 6;
+    let ws: WebSocket | null = null;
+    let pingTimer: number | null = null;
+    let reconnectTimer: number | null = null;
+    const infoUrl = HYPERLIQUID_ENDPOINTS.mainnet.info;
+    const wsUrl = HYPERLIQUID_ENDPOINTS.mainnet.ws;
 
     const fetchSnapshot = async (barCount: number): Promise<Candle[] | null> => {
       try {
         const endTime = Date.now();
-        const startTime = endTime - INTERVAL_MS[apiInterval] * barCount;
+        const startTime = endTime - INTERVAL_MS[interval] * barCount;
         const resp = await fetch(infoUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "candleSnapshot",
-            req: { coin: market, interval: apiInterval, startTime, endTime }
+            req: { coin: market, interval, startTime, endTime }
           })
         });
         if (!resp.ok) return null;
@@ -310,19 +268,34 @@ export function HyperliquidChart({
         .slice(-MAX_HISTORY);
     };
 
+    const upsertLiveCandle = (incoming: Candle) => {
+      setCandles((prev) => {
+        if (prev.length === 0 || usingFallbackRef.current) return prev;
+        const last = prev[prev.length - 1];
+        if (last.t === incoming.t) {
+          const next = prev.slice();
+          next[next.length - 1] = incoming;
+          return next;
+        }
+        if (incoming.t > last.t) {
+          return [...prev, incoming].slice(-MAX_HISTORY);
+        }
+        return mergeCandles(prev, [incoming]);
+      });
+    };
+
     const loadInitial = async () => {
-      // Try full 3,000-candle load first; if transiently rate-limited, retry with 240 candles
-      let parsed = await fetchSnapshot(fullApiCandles);
+      // Load up to 3,000 real Hyperliquid Mainnet candles; retry with 300 if transiently rate-limited
+      let parsed = await fetchSnapshot(MAX_HISTORY);
       if (!parsed && !cancelled) {
         await new Promise((r) => setTimeout(r, 900));
-        parsed = await fetchSnapshot(240);
+        parsed = await fetchSnapshot(300);
       }
       if (cancelled) return;
 
       if (parsed) {
-        const ready = isSubMinute ? subdivideOneMinuteCandles(parsed, interval) : parsed;
         usingFallbackRef.current = false;
-        setCandles(ready.slice(-MAX_HISTORY));
+        setCandles((prev) => (prev.length > 0 ? mergeCandles(parsed, prev) : parsed.slice(-MAX_HISTORY)));
         return;
       }
 
@@ -334,44 +307,126 @@ export function HyperliquidChart({
 
     const loadDelta = async () => {
       if (usingFallbackRef.current) {
-        // Recover automatically from fallback back to real Hyperliquid candles
-        const full = await fetchSnapshot(fullApiCandles);
+        const full = await fetchSnapshot(MAX_HISTORY);
         if (!cancelled && full) {
-          const ready = isSubMinute ? subdivideOneMinuteCandles(full, interval) : full;
           usingFallbackRef.current = false;
-          setCandles(ready.slice(-MAX_HISTORY));
+          setCandles(full.slice(-MAX_HISTORY));
         }
         return;
       }
-      const recent = await fetchSnapshot(12);
+      const recent = await fetchSnapshot(6);
       if (cancelled || !recent) return;
-      const ready = isSubMinute ? subdivideOneMinuteCandles(recent, interval) : recent;
-      setCandles((prev) => mergeCandles(prev, ready));
+      setCandles((prev) => mergeCandles(prev, recent));
+    };
+
+    const connectCandleWs = () => {
+      if (cancelled) return;
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch {
+        reconnectTimer = window.setTimeout(connectCandleWs, 3_000);
+        return;
+      }
+
+      ws.onopen = () => {
+        if (!ws || cancelled) return;
+        ws.send(
+          JSON.stringify({
+            method: "subscribe",
+            subscription: { type: "candle", coin: market, interval }
+          })
+        );
+        pingTimer = window.setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ method: "ping" }));
+          }
+        }, 25_000);
+      };
+
+      ws.onmessage = (event) => {
+        if (cancelled) return;
+        try {
+          const msg = JSON.parse(String(event.data)) as {
+            channel?: string;
+            data?: {
+              t?: number;
+              s?: string;
+              i?: string;
+              o?: string;
+              h?: string;
+              l?: string;
+              c?: string;
+              v?: string;
+            };
+          };
+          if (msg.channel !== "candle" || !msg.data) return;
+          if (msg.data.s !== market || msg.data.i !== interval) return;
+          const t = Number(msg.data.t);
+          const o = Number(msg.data.o);
+          const h = Number(msg.data.h);
+          const l = Number(msg.data.l);
+          const c = Number(msg.data.c);
+          const v = Number(msg.data.v);
+          if (!Number.isFinite(t) || !Number.isFinite(o) || !Number.isFinite(c)) return;
+          lastWsCandleAtRef.current = Date.now();
+          upsertLiveCandle({ t, o, h, l, c, v: Number.isFinite(v) ? v : 0 });
+        } catch {
+          // Ignore malformed frames
+        }
+      };
+
+      ws.onclose = () => {
+        if (pingTimer !== null) {
+          window.clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (!cancelled) {
+          reconnectTimer = window.setTimeout(connectCandleWs, 2_000);
+        }
+      };
+
+      ws.onerror = () => {
+        try {
+          ws?.close();
+        } catch {
+          // ignore
+        }
+      };
     };
 
     usingFallbackRef.current = false;
+    lastWsCandleAtRef.current = 0;
     setCandles([]);
     void loadInitial();
-    const timer = window.setInterval(() => void loadDelta(), 15_000);
+    connectCandleWs();
+    const timer = window.setInterval(() => void loadDelta(), 30_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      if (pingTimer !== null) window.clearInterval(pingTimer);
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      try {
+        ws?.close();
+      } catch {
+        // ignore
+      }
     };
-  }, [network, market, interval]);
+  }, [market, interval]);
 
-  // Real-time BBO tick aggregator
+  // Fallback BBO tick aggregator — ONLY runs if native Hyperliquid WebSocket `candle` feed
+  // hasn't delivered a frame in >12s, so official Hyperliquid trade OHLCV is never overwritten.
   useEffect(() => {
+    if (Date.now() - lastWsCandleAtRef.current < 12_000) return;
+
     const step = INTERVAL_MS[interval];
     const bucketT = Math.floor(tick.updatedAt / step) * step;
 
     setCandles((prev) => {
       if (prev.length === 0) return prev;
-      // Never pollute real Hyperliquid candles with pre-hydration local-sim ticks
       if (!usingFallbackRef.current && tick.source === "local-sim") return prev;
 
       const copy = prev.slice();
       const last = copy[copy.length - 1];
-      // Guard against single-tick outlier spikes (>15% jump) squashing the Y-axis
       if (last.c > 0 && Math.abs(tick.mid - last.c) / last.c > 0.15) return prev;
 
       if (bucketT > last.t) {
@@ -381,7 +436,7 @@ export function HyperliquidChart({
           h: Math.max(last.c, tick.mid),
           l: Math.min(last.c, tick.mid),
           c: tick.mid,
-          v: 0.5
+          v: 0
         });
         return copy.slice(-MAX_HISTORY);
       }
@@ -390,8 +445,7 @@ export function HyperliquidChart({
         ...last,
         c: tick.mid,
         h: Math.max(last.h, tick.mid),
-        l: Math.min(last.l, tick.mid),
-        v: last.v + 0.15
+        l: Math.min(last.l, tick.mid)
       };
       return copy;
     });
@@ -608,7 +662,7 @@ export function HyperliquidChart({
 
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <div style={{ display: "flex", gap: 4 }}>
-            {(["15s", "30s", "1m", "5m", "15m"] as CandleInterval[]).map((tf) => (
+            {(["1m", "5m", "15m", "1h", "4h"] as CandleInterval[]).map((tf) => (
               <button
                 key={tf}
                 className={`preset-btn ${interval === tf ? "active" : ""}`}

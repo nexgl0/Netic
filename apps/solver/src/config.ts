@@ -45,7 +45,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): SolverConfig {
   const network: NetworkMode = env.EPB_NETWORK === "mainnet" ? "mainnet" : "testnet";
   const elysiumChain = network === "mainnet" ? CHAINS.elysiumMainnet : CHAINS.elysiumTestnet;
   const hyperEvmChain = network === "mainnet" ? CHAINS.hyperEvmMainnet : CHAINS.hyperEvmTestnet;
-  const hl = HYPERLIQUID_ENDPOINTS[network];
+  // Always default market price oracle to Hyperliquid Mainnet so solver/keeper ticks
+  // stay 1:1 with app.hyperliquid.xyz (still overridable via HYPERLIQUID_API_URL).
+  const hl = HYPERLIQUID_ENDPOINTS.mainnet;
 
   const solverPrivateKey =
     parsePrivateKey(env.SOLVER_PRIVATE_KEY) ??
