@@ -227,7 +227,7 @@ impl OrderKeeper {
     pub fn list_orders(&self) -> Vec<ManagedConditionalOrder> {
         let guard = self.inner.read().expect("keeper lock poisoned");
         let mut list: Vec<ManagedConditionalOrder> = guard.orders.values().cloned().collect();
-        list.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        list.sort_by_key(|a| std::cmp::Reverse(a.created_at));
         list
     }
 

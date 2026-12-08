@@ -7,6 +7,7 @@ pub const HARD_BUST_BUFFER_BPS: f64 = 5.0;
 pub const MINT_RATE_PER_DOLLAR: f64 = 1.101e-9;
 pub const INSOLVENCY_RAMP_SECONDS: f64 = 3.0 * 24.0 * 3600.0;
 
+#[allow(clippy::upper_case_acronyms)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MarketSymbol {
     BTC,
