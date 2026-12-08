@@ -262,12 +262,12 @@ export function LandingPage({ network, ticks, onEnterTrade }: LandingPageProps) 
           </div>
 
           <ul className="landing-points">
-            <li>1000x leverage</li>
-            <li>4s elysium fast-bridge</li>
-            <li>100ms safe-sl protection</li>
+            <li>1000x perpetuals</li>
+            <li>4-second liquidity rail</li>
+            <li>100ms automated protection</li>
             <li className="landing-point-accent">
               <span className="landing-mini-bar" aria-hidden="true" />
-              fully onchain on elysium &amp; hyperliquid
+              built natively on elysium
             </li>
           </ul>
 
