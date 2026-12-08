@@ -402,98 +402,13 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar" aria-label="Primary Navigation">
-        <div className="sidebar-brand" onClick={() => navigate("landing")} title="Back to Netic Home">
-          <img src="/netic-logo.jpg" alt="Netic Logo" className="sidebar-logo" />
-        </div>
-
-        <nav className="sidebar-nav">
-          <button
-            className={`sidebar-item ${activeTab === "terminal" ? "active" : ""}`}
-            onClick={() => navigate("terminal")}
-          >
-            <svg
-              className="sidebar-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3" y="4" width="18" height="16" rx="3" />
-              <polyline points="8 10 11 12.5 8 15" />
-              <line x1="13" y1="15" x2="16.5" y2="15" />
-            </svg>
-            <span className="sidebar-label">Trade</span>
-          </button>
-
-          <button
-            className={`sidebar-item ${activeTab === "wallet" ? "active" : ""}`}
-            onClick={() => navigate("wallet")}
-          >
-            <svg
-              className="sidebar-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2h-5a3 3 0 0 0 0 6h5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
-              <path d="M15 12h6" />
-              <circle cx="15.5" cy="12" r="0.8" fill="currentColor" />
-            </svg>
-            <span className="sidebar-label">Wallet</span>
-          </button>
-
-          <button
-            className={`sidebar-item ${activeTab === "risk" ? "active" : ""}`}
-            onClick={() => navigate("risk")}
-          >
-            <svg
-              className="sidebar-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="6" y1="20" x2="6" y2="13" />
-              <line x1="12" y1="20" x2="12" y2="6" />
-              <line x1="18" y1="20" x2="18" y2="10" />
-              <line x1="3" y1="20" x2="21" y2="20" />
-            </svg>
-            <span className="sidebar-label">Dashboard</span>
-          </button>
-
-          <button
-            className={`sidebar-item ${activeTab === "docs" ? "active" : ""}`}
-            onClick={() => navigate("docs")}
-          >
-            <svg
-              className="sidebar-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a3 3 0 0 1 2 0.8A3 3 0 0 1 14 3h5.5A2.5 2.5 0 0 1 22 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14a3 3 0 0 0-2 0.8 3 3 0 0 0-2-0.8H3.5A1.5 1.5 0 0 1 2 18.5v-13z" />
-              <line x1="12" y1="4" x2="12" y2="20.5" />
-            </svg>
-            <span className="sidebar-label">Docs</span>
-          </button>
-        </nav>
-      </aside>
-
       <div className="app-content">
         <HeaderBar
           network={network}
           wallet={wallet}
+          activeTab={activeTab}
+          onSelectTab={(tab) => navigate(tab)}
+          onGoHome={() => navigate("landing")}
           onOpenDeposit={() => setDepositModalOpen(true)}
           onOpenWithdraw={() => setWithdrawModalOpen(true)}
           onConnect={connectWallet}

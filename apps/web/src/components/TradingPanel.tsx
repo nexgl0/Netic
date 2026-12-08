@@ -178,7 +178,7 @@ export function TradingPanel({
   };
 
   return (
-    <section className="panel">
+    <section className="panel order-ticket-dark">
       <div className="seg-control">
         <button
           className={`seg-btn ${isLong ? "long-active" : ""}`}

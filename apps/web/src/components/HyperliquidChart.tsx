@@ -794,12 +794,19 @@ export function HyperliquidChart({
             const overlapsLivePill = Math.abs(y - midY) < 18;
             return (
               <g key={f}>
-                <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#1d4d3e" strokeWidth="1" />
+                <line
+                  x1={padL}
+                  y1={y}
+                  x2={W - padR}
+                  y2={y}
+                  stroke="rgba(15, 55, 43, 0.1)"
+                  strokeWidth="1"
+                />
                 {!overlapsLivePill && (
                   <text
                     x={W - padR + 8}
                     y={y + 4}
-                    fill="#d2e0d9"
+                    fill="rgba(15, 55, 43, 0.72)"
                     fontSize="11"
                     fontFamily="monospace"
                   >
@@ -811,17 +818,31 @@ export function HyperliquidChart({
           })}
 
           {/* Vertical separator before right price axis */}
-          <line x1={W - padR} y1={padT} x2={W - padR} y2={H - padB} stroke="#286653" strokeWidth="1" />
+          <line
+            x1={W - padR}
+            y1={padT}
+            x2={W - padR}
+            y2={H - padB}
+            stroke="rgba(15, 55, 43, 0.18)"
+            strokeWidth="1"
+          />
 
           {/* Clean Bottom Time Axis Line */}
-          <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="#286653" strokeWidth="1.2" />
+          <line
+            x1={padL}
+            y1={H - padB}
+            x2={W - padR}
+            y2={H - padB}
+            stroke="rgba(15, 55, 43, 0.18)"
+            strokeWidth="1.2"
+          />
 
           {/* Clipped Plot Area: Candles, Overlay Lines, Crosshair, Live Mid */}
           <g clipPath="url(#neticCandlePlotClip)">
             {liveCandles.map((c, idx) => {
               const cx = padL + idx * slotW + slotW / 2;
               const up = c.c >= c.o;
-              const color = up ? "#89e5be" : "#E8392B";
+              const color = up ? "#0F372B" : "#E8392B";
               const yHigh = priceToY(c.h);
               const yLow = priceToY(c.l);
               const yOpen = priceToY(c.o);
@@ -847,10 +868,10 @@ export function HyperliquidChart({
             {/* Active Position Overlay Lines */}
             {marketPositions.map((pos) => {
               const lines = [
-                { label: `ENTRY ${pos.id}`, price: pos.entryPrice, color: "#EFE7DA", dash: "4 3" },
+                { label: `ENTRY ${pos.id}`, price: pos.entryPrice, color: "#0F372B", dash: "4 3" },
                 { label: `BUST`, price: pos.bustPrice, color: "#E8392B", dash: "3 2" },
-                ...(pos.tpPrice ? [{ label: "TP", price: pos.tpPrice, color: "#89e5be", dash: "4 3" }] : []),
-                ...(pos.slPrice ? [{ label: "SAFE-SL", price: pos.slPrice, color: "#f3c98b", dash: "4 3" }] : [])
+                ...(pos.tpPrice ? [{ label: "TP", price: pos.tpPrice, color: "#0D6B4F", dash: "4 3" }] : []),
+                ...(pos.slPrice ? [{ label: "SAFE-SL", price: pos.slPrice, color: "#B45309", dash: "4 3" }] : [])
               ];
               return lines.map((ln) => {
                 const y = priceToY(ln.price);
@@ -866,7 +887,7 @@ export function HyperliquidChart({
                       strokeWidth="1.2"
                       strokeDasharray={ln.dash}
                     />
-                    <text x={padL + 6} y={y - 3} fill={ln.color} fontSize="9.5" fontFamily="monospace">
+                    <text x={padL + 6} y={y - 3} fill={ln.color} fontSize="9.5" fontFamily="monospace" fontWeight="600">
                       {ln.label} ${ln.price.toFixed(1)}
                     </text>
                   </g>
@@ -881,7 +902,7 @@ export function HyperliquidChart({
                 y1={padT}
                 x2={padL + hoverIdx * slotW + slotW / 2}
                 y2={H - padB}
-                stroke="rgba(239, 231, 218, 0.35)"
+                stroke="rgba(15, 55, 43, 0.3)"
                 strokeWidth="1"
                 strokeDasharray="3 3"
               />
@@ -894,10 +915,10 @@ export function HyperliquidChart({
                 y1={midY}
                 x2={W - padR}
                 y2={midY}
-                stroke="#EFE7DA"
+                stroke="#0F372B"
                 strokeWidth="1.1"
                 strokeDasharray="3 3"
-                strokeOpacity="0.8"
+                strokeOpacity="0.65"
               />
             )}
           </g>
@@ -947,14 +968,14 @@ export function HyperliquidChart({
                   y1={H - padB}
                   x2={cx}
                   y2={H - padB + 5}
-                  stroke="#3a7d68"
+                  stroke="rgba(15, 55, 43, 0.3)"
                   strokeWidth="1.2"
                 />
                 <text
                   x={cx}
                   y={H - 10}
                   textAnchor="middle"
-                  fill="#EFE7DA"
+                  fill="#0F372B"
                   fontSize={showDateOnAxis ? "11" : "12"}
                   fontWeight="600"
                   fontFamily="monospace"
@@ -969,7 +990,7 @@ export function HyperliquidChart({
           <text
             x={W - padR + 8}
             y={H - 10}
-            fill="#95b3a6"
+            fill="rgba(15, 55, 43, 0.58)"
             fontSize="10.5"
             fontWeight="600"
             fontFamily="monospace"

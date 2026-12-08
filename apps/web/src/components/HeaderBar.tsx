@@ -5,6 +5,9 @@ import type { WalletState } from "../hooks/useWallet";
 interface HeaderBarProps {
   network: NetworkMode;
   wallet: WalletState;
+  activeTab: "terminal" | "wallet" | "risk" | "docs";
+  onSelectTab: (tab: "terminal" | "wallet" | "risk" | "docs") => void;
+  onGoHome: () => void;
   onOpenDeposit: () => void;
   onOpenWithdraw: () => void;
   onConnect: () => void;
@@ -16,6 +19,9 @@ interface HeaderBarProps {
 export function HeaderBar({
   network,
   wallet,
+  activeTab,
+  onSelectTab,
+  onGoHome,
   onOpenDeposit,
   onOpenWithdraw,
   onConnect,
@@ -66,6 +72,53 @@ export function HeaderBar({
   return (
     <header className="header">
       <div className="header-inner">
+        <div className="header-left-cluster">
+          <a
+            href="https://www.netictrade.xyz/"
+            className="header-brand-wordmark"
+            title="Netic"
+            onClick={(e) => {
+              if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+                e.preventDefault();
+                onGoHome();
+              }
+            }}
+          >
+            Netic<span className="header-brand-dot" aria-hidden="true">.</span>
+          </a>
+
+          <nav className="header-nav" aria-label="Primary Navigation">
+            <button
+              type="button"
+              className={`header-nav-item ${activeTab === "terminal" ? "active" : ""}`}
+              onClick={() => onSelectTab("terminal")}
+            >
+              Trade
+            </button>
+            <button
+              type="button"
+              className={`header-nav-item ${activeTab === "wallet" ? "active" : ""}`}
+              onClick={() => onSelectTab("wallet")}
+            >
+              Wallet
+            </button>
+            <button
+              type="button"
+              className={`header-nav-item ${activeTab === "risk" ? "active" : ""}`}
+              onClick={() => onSelectTab("risk")}
+            >
+              Dashboard
+            </button>
+            <button
+              type="button"
+              className={`header-nav-item ${activeTab === "docs" ? "active" : ""}`}
+              onClick={() => onSelectTab("docs")}
+            >
+              Docs
+            </button>
+          </nav>
+        </div>
+
         <div className="header-right-cluster">
           <div className="header-fund-group">
             <button className="btn header-fund-btn header-deposit-btn" onClick={onOpenDeposit}>
