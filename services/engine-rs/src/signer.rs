@@ -453,7 +453,7 @@ mod tests {
 
         let exec_calldata = AlloySettlementExecutor::encode_mark_executed_calldata(
             7,
-            96_500_0000_0000,
+            9_650_000_000_000,
             hc_ref,
         );
         // 4-byte selector + 3 * 32-byte ABI words = 100 bytes
