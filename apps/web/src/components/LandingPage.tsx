@@ -41,7 +41,6 @@ export function LandingPage({
       {/* Top Navigation Bar */}
       <header className="hero-nav">
         <button type="button" className="hero-brand" onClick={onEnterTrade} title="Netic">
-          <img src="/netic-mascot.svg" alt="Netic" className="hero-brand-icon" />
           <span className="hero-brand-name">Netic</span>
         </button>
 

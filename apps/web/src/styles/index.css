@@ -1420,9 +1420,10 @@ td {
 }
 
 .hero-brand-name {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
+  line-height: 1;
   color: #0f372b;
 }
 
