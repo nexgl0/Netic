@@ -23,7 +23,8 @@ Non-custodial **100ms Liquidity Rail & 1000× Perp Terminal** built on **Elysium
   - Exponential `$PAPER` mint curve (`c ≈ 1.101e-9`) & 3-day up-to-`5×` insolvency bonus
   - 3-Bucket Martingaler LP solvency model (`treasury`, `sideBucket`, FIFO payout queue, `$5M` overflow cap)
   - EIP-712 typed-data builders (`RegisterSessionKey`, `OpenPosition`, `ClosePosition`) & CREATE2 proxy helper
-- `apps/solver/` — Backend live Elysium L2 `viem` event watcher & auto-`confirmFill` solver, Hyperliquid BBO feed, 100ms Conditional Order Keeper (`markExecuted`), Papertrade Contract Set 2 HyperEVM reader & relayer gateway, LP risk monitor, and REST/SSE API (`:8787`).
+- `apps/solver/` — TypeScript Fast-Bridge Solver, live Elysium L2 `viem` event watcher & auto-`confirmFill` solver, Hyperliquid BBO feed, 100ms Conditional Order Keeper (`markExecuted`), Papertrade Contract Set 2 HyperEVM reader & relayer gateway, LP risk monitor, and REST/SSE API (`:8787`).
+- `services/engine-rs/` — Zero-GC-pause **Rust (`tokio` + `axum` + `reqwest/rustls`)** drop-in Solver & 100ms Order Keeper engine with exact Papertrade Contract Set 2 math parity, Elysium JSON-RPC event watcher, SSE BBO fanout, and slim multi-stage `Dockerfile`.
 - `apps/web/` — React + Vite + TypeScript Trading Terminal (`Trade`, `Wallet`, `Dashboard`, `Docs`), live Hyperliquid candlestick chart, 1-click Fast-Bridge Deposit & multi-chain Withdraw modals, 24h Session Key, and on-chain TP/SL management (`:5173`).
 
 ## Quick Start

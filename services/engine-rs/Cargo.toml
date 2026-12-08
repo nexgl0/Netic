@@ -1,0 +1,27 @@
+[package]
+name = "netic-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-GC-pause Rust Fast-Bridge Solver, 100ms Elysium Conditional Order Keeper & Papertrade Risk Engine for Netic"
+license = "MIT"
+
+[dependencies]
+axum = { version = "0.7", features = ["macros"] }
+dotenvy = "0.15"
+futures-util = "0.3"
+hex = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

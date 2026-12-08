@@ -1,0 +1,220 @@
+use crate::bridge::{BridgeQuoteRequest, BridgeSolver, SubmitBridgeOrderRequest};
+use crate::config::EngineConfig;
+use crate::feed::HyperliquidFeed;
+use crate::keeper::{CreateOrderInput, OrderKeeper};
+use crate::math::{
+    compute_liquidation_metrics, compute_paper_mint, simulate_papertrade_close,
+    CloseSimulationInput,
+};
+use crate::watcher::ElysiumRpcWatcher;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
+use futures_util::stream::Stream;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::convert::Infallible;
+use std::sync::Arc;
+use tokio_stream::wrappers::BroadcastStream;
+use tokio_stream::StreamExt;
+use tower_http::cors::{Any, CorsLayer};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub config: EngineConfig,
+    pub feed: Arc<HyperliquidFeed>,
+    pub bridge: Arc<BridgeSolver>,
+    pub keeper: Arc<OrderKeeper>,
+    pub watcher: Arc<ElysiumRpcWatcher>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct BridgeOrdersQuery {
+    pub tx: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimulateCloseRequest {
+    #[serde(flatten)]
+    pub sim: CloseSimulationInput,
+    pub current_paper_supply: Option<f64>,
+    pub tracked_lp_usd: Option<f64>,
+    pub insolvent_hours: Option<f64>,
+}
+
+pub fn build_router(state: AppState) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods(Any)
+        .allow_headers(Any);
+
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/markets", get(markets))
+        .route("/api/risk", get(risk))
+        .route("/api/bridge/quote", post(bridge_quote))
+        .route("/api/bridge/orders", get(list_bridge_orders).post(submit_bridge_order))
+        .route("/api/orders", get(list_orders).post(create_order))
+        .route("/api/orders/:id", delete(cancel_order))
+        .route("/api/simulate/close", post(simulate_close))
+        .route("/api/stream", get(stream_bbo))
+        .layer(cors)
+        .with_state(state)
+}
+
+async fn health(State(st): State<AppState>) -> Json<Value> {
+    Json(json!({
+        "ok": true,
+        "service": "netic-engine-rs",
+        "runtime": "rust-tokio-axum",
+        "network": st.config.network,
+        "dryRun": st.config.dry_run,
+        "builderAddress": st.config.builder_address,
+        "chains": {
+            "elysium": {
+                "id": st.config.elysium_chain_id,
+                "rpcUrl": st.config.elysium_rpc_url,
+                "blockTimeMs": 100
+            },
+            "hyperEvm": {
+                "id": st.config.hyper_evm_chain_id,
+                "rpcUrl": st.config.hyper_evm_rpc_url,
+                "blockTimeMs": 1000
+            }
+        },
+        "watcher": st.watcher.status()
+    }))
+}
+
+async fn markets(State(st): State<AppState>) -> Json<Value> {
+    Json(json!({
+        "ticks": st.feed.all_ticks(),
+        "activeCurve": "standard"
+    }))
+}
+
+async fn risk(State(st): State<AppState>) -> Json<Value> {
+    Json(json!({
+        "telemetry": {
+            "activePayoutCurve": "standard",
+            "lpHealth": {
+                "isQueueActive": false,
+                "lpBankrollAvailableUsd": 4_990_000.0
+            },
+            "lpBuckets": {
+                "treasuryUsd": 4_990_000.0,
+                "sideBucketUsd": 0.0,
+                "totalQueuedUsd": 0.0,
+                "trackedLpUsd": 4_990_000.0
+            },
+            "alerts": []
+        },
+        "solverInventory": st.bridge.inventory(),
+        "watcher": st.watcher.status()
+    }))
+}
+
+async fn bridge_quote(
+    State(st): State<AppState>,
+    Json(req): Json<BridgeQuoteRequest>,
+) -> Json<Value> {
+    Json(json!(st.bridge.quote(&req)))
+}
+
+async fn list_bridge_orders(
+    State(st): State<AppState>,
+    Query(q): Query<BridgeOrdersQuery>,
+) -> Json<Value> {
+    if let Some(tx) = q.tx {
+        return Json(json!({
+            "order": st.bridge.find_by_elysium_tx_hash(&tx),
+            "watcher": st.watcher.status()
+        }));
+    }
+    Json(json!({
+        "orders": st.bridge.list_orders(),
+        "inventory": st.bridge.inventory(),
+        "watcher": st.watcher.status()
+    }))
+}
+
+async fn submit_bridge_order(
+    State(st): State<AppState>,
+    Json(req): Json<SubmitBridgeOrderRequest>,
+) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
+    match st.bridge.submit_order(req) {
+        Ok(order) => Ok((StatusCode::CREATED, Json(json!({ "order": order })))),
+        Err(err) => Err((StatusCode::BAD_REQUEST, Json(json!({ "error": err })))),
+    }
+}
+
+async fn list_orders(State(st): State<AppState>) -> Json<Value> {
+    Json(json!({ "orders": st.keeper.list_orders() }))
+}
+
+async fn create_order(
+    State(st): State<AppState>,
+    Json(req): Json<CreateOrderInput>,
+) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
+    match st.keeper.create_order(req) {
+        Ok(order) => Ok((StatusCode::CREATED, Json(json!({ "order": order })))),
+        Err(err) => Err((StatusCode::BAD_REQUEST, Json(json!({ "error": err })))),
+    }
+}
+
+async fn cancel_order(
+    State(st): State<AppState>,
+    Path(id): Path<String>,
+) -> (StatusCode, Json<Value>) {
+    let cancelled = st.keeper.cancel_order(&id);
+    let status = if cancelled {
+        StatusCode::OK
+    } else {
+        StatusCode::NOT_FOUND
+    };
+    (status, Json(json!({ "cancelled": cancelled, "id": id })))
+}
+
+async fn simulate_close(Json(req): Json<SimulateCloseRequest>) -> Json<Value> {
+    let close = simulate_papertrade_close(&req.sim);
+    let liquidation = compute_liquidation_metrics(
+        req.sim.entry_price,
+        req.sim.is_long,
+        req.sim.margin_usd,
+        req.sim.leverage,
+    );
+    let paper_mint = if !close.is_win && close.paper_mint_basis_usd > 0.0 {
+        Some(compute_paper_mint(
+            req.current_paper_supply.unwrap_or(10_000_000.0),
+            close.paper_mint_basis_usd,
+            req.tracked_lp_usd.unwrap_or(-150_000.0),
+            req.insolvent_hours.unwrap_or(24.0) * 3600.0,
+        ))
+    } else {
+        None
+    };
+
+    Json(json!({
+        "close": close,
+        "liquidation": liquidation,
+        "paperMint": paper_mint
+    }))
+}
+
+async fn stream_bbo(
+    State(st): State<AppState>,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let rx = st.feed.subscribe();
+    let stream = BroadcastStream::new(rx).filter_map(|item| match item {
+        Ok(tick) => {
+            let payload = serde_json::to_string(&tick).unwrap_or_else(|_| "{}".to_string());
+            Some(Ok(Event::default().event("bbo").data(payload)))
+        }
+        Err(_) => None,
+    });
+
+    Sse::new(stream).keep_alive(KeepAlive::default())
+}

@@ -12,3 +12,5 @@ artifacts/
 *.log
 .DS_Store
 coverage/
+target/
+services/engine-rs/target/
