@@ -8,8 +8,8 @@ use crate::math::{
 };
 use crate::signer::AlloySettlementExecutor;
 use crate::watcher::ElysiumRpcWatcher;
-use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
@@ -20,7 +20,9 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use tokio_stream::wrappers::BroadcastStream;
 use tokio_stream::StreamExt;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, CorsLayer};
+
+const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024; // 64 KB hard DoS cap
 
 #[derive(Clone)]
 pub struct AppState {
@@ -47,11 +49,40 @@ pub struct SimulateCloseRequest {
     pub insolvent_hours: Option<f64>,
 }
 
+fn check_write_auth(headers: &HeaderMap, expected_token: Option<&str>) -> bool {
+    let Some(token) = expected_token else {
+        return true;
+    };
+    if let Some(val) = headers.get("x-api-key").and_then(|h| h.to_str().ok()) {
+        if val == token {
+            return true;
+        }
+    }
+    if let Some(val) = headers.get("authorization").and_then(|h| h.to_str().ok()) {
+        if val == format!("Bearer {token}") {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn build_router(state: AppState) -> Router {
+    let allowed: Vec<HeaderValue> = state
+        .config
+        .allowed_origins
+        .iter()
+        .filter_map(|o| HeaderValue::from_str(o).ok())
+        .collect();
+
     let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
+        .allow_origin(AllowOrigin::list(allowed))
+        .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::OPTIONS])
+        .allow_headers([
+            HeaderName::from_static("content-type"),
+            HeaderName::from_static("authorization"),
+            HeaderName::from_static("x-api-key"),
+            HeaderName::from_static("x-user-address"),
+        ]);
 
     Router::new()
         .route("/api/health", get(health))
@@ -63,6 +94,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/orders/:id", delete(cancel_order))
         .route("/api/simulate/close", post(simulate_close))
         .route("/api/stream", get(stream_bbo))
+        .layer(DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES))
         .layer(cors)
         .with_state(state)
 }
@@ -148,8 +180,15 @@ async fn list_bridge_orders(
 
 async fn submit_bridge_order(
     State(st): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<SubmitBridgeOrderRequest>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
+    if !check_write_auth(&headers, st.config.api_auth_token.as_deref()) {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "Unauthorized: valid API key required" })),
+        ));
+    }
     match st.bridge.submit_order(req) {
         Ok(order) => Ok((StatusCode::CREATED, Json(json!({ "order": order })))),
         Err(err) => Err((StatusCode::BAD_REQUEST, Json(json!({ "error": err })))),
@@ -162,8 +201,15 @@ async fn list_orders(State(st): State<AppState>) -> Json<Value> {
 
 async fn create_order(
     State(st): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<CreateOrderInput>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
+    if !check_write_auth(&headers, st.config.api_auth_token.as_deref()) {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "Unauthorized: valid API key required" })),
+        ));
+    }
     match st.keeper.create_order(req) {
         Ok(order) => Ok((StatusCode::CREATED, Json(json!({ "order": order })))),
         Err(err) => Err((StatusCode::BAD_REQUEST, Json(json!({ "error": err })))),
@@ -172,13 +218,31 @@ async fn create_order(
 
 async fn cancel_order(
     State(st): State<AppState>,
+    headers: HeaderMap,
     Path(id): Path<String>,
 ) -> (StatusCode, Json<Value>) {
-    let cancelled = st.keeper.cancel_order(&id);
+    if !check_write_auth(&headers, st.config.api_auth_token.as_deref()) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "Unauthorized: valid API key required" })),
+        );
+    }
+    let Some(requester) = headers
+        .get("x-user-address")
+        .and_then(|h| h.to_str().ok())
+        .filter(|s| s.starts_with("0x"))
+    else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "Missing X-User-Address ownership header" })),
+        );
+    };
+
+    let cancelled = st.keeper.cancel_order_for_user(&id, Some(requester));
     let status = if cancelled {
         StatusCode::OK
     } else {
-        StatusCode::NOT_FOUND
+        StatusCode::FORBIDDEN
     };
     (status, Json(json!({ "cancelled": cancelled, "id": id })))
 }

@@ -24,6 +24,7 @@ contract BuilderFeeTracker {
     }
 
     address public owner;
+    address public pendingOwner;
     address public papertradeBuilderAddress;
 
     uint256 public globalNotionalUsd6;
@@ -45,6 +46,8 @@ contract BuilderFeeTracker {
     );
     event ReporterUpdated(address indexed reporter, bool approved);
     event PapertradeBuilderUpdated(address indexed builderAddress);
+    event OwnershipTransferStarted(address indexed currentOwner, address indexed newPendingOwner);
+    event OwnershipTransferred(address indexed oldOwner, address indexed newOwner);
 
     error Unauthorized();
     error ZeroAddress();
@@ -90,7 +93,10 @@ contract BuilderFeeTracker {
 
         recordedSettlements[settlementId] = true;
 
-        uint256 absPnl = realizedPnlUsd6 >= 0 ? uint256(realizedPnlUsd6) : uint256(-realizedPnlUsd6);
+        uint256 absPnl;
+        unchecked {
+            absPnl = realizedPnlUsd6 >= 0 ? uint256(realizedPnlUsd6) : uint256(-realizedPnlUsd6);
+        }
         uint256 estFee = 0;
         if (!wasLiquidation && queueWasEmpty && absPnl > 0) {
             estFee = (absPnl * BUILDER_FEE_BPS) / BPS_DENOMINATOR;
@@ -133,5 +139,18 @@ contract BuilderFeeTracker {
         if (newBuilder == address(0)) revert ZeroAddress();
         papertradeBuilderAddress = newBuilder;
         emit PapertradeBuilderUpdated(newBuilder);
+    }
+
+    function transferOwnership(address newOwner) external onlyOwner {
+        if (newOwner == address(0)) revert ZeroAddress();
+        pendingOwner = newOwner;
+        emit OwnershipTransferStarted(owner, newOwner);
+    }
+
+    function acceptOwnership() external {
+        if (msg.sender != pendingOwner) revert Unauthorized();
+        emit OwnershipTransferred(owner, pendingOwner);
+        owner = pendingOwner;
+        pendingOwner = address(0);
     }
 }

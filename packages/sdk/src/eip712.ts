@@ -35,6 +35,15 @@ export interface ClosePositionIntentPayload {
   nonce: bigint;
 }
 
+export interface WithdrawToCoreIntentPayload {
+  user: Address;
+  recipient: Address;
+  amountUsdc6: bigint;
+  destinationChainId: number;
+  deadline: bigint;
+  nonce: bigint;
+}
+
 /**
  * Builds the EIP-712 typed data for registering a Papertrade Session Key naming
  * the ElysiumPaper Bridge approved builder in `feeAddress`.
@@ -121,6 +130,33 @@ export function buildClosePositionTypedData(
       ]
     },
     primaryType: "ClosePosition" as const,
+    message: payload
+  };
+}
+
+export function buildWithdrawToCoreTypedData(
+  payload: WithdrawToCoreIntentPayload,
+  chainId: number = CHAINS.hyperEvmMainnet.id,
+  verifyingContract: Address = PAPERTRADE_MAINNET_CONTRACTS.exchange
+) {
+  return {
+    domain: {
+      name: "PapertradeExchange",
+      version: "2",
+      chainId,
+      verifyingContract
+    },
+    types: {
+      WithdrawToCore: [
+        { name: "user", type: "address" },
+        { name: "recipient", type: "address" },
+        { name: "amountUsdc6", type: "uint128" },
+        { name: "destinationChainId", type: "uint256" },
+        { name: "deadline", type: "uint64" },
+        { name: "nonce", type: "uint256" }
+      ]
+    },
+    primaryType: "WithdrawToCore" as const,
     message: payload
   };
 }

@@ -28,6 +28,9 @@ pub struct EngineConfig {
     pub dry_run: bool,
     pub watcher_poll_ms: u64,
     pub feed_poll_ms: u64,
+    pub allowed_origins: Vec<String>,
+    pub api_auth_token: Option<String>,
+    pub min_fill_deadline_buffer_secs: u64,
 }
 
 impl std::fmt::Debug for EngineConfig {
@@ -139,6 +142,23 @@ impl EngineConfig {
             .and_then(|v| v.parse::<u64>().ok())
             .unwrap_or(500);
 
+        let allowed_origins = env::var("ALLOWED_ORIGINS")
+            .unwrap_or_else(|_| "http://localhost:5173,http://127.0.0.1:5173".to_string())
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+
+        let api_auth_token = env::var("SOLVER_API_AUTH_TOKEN")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+
+        let min_fill_deadline_buffer_secs = env::var("SOLVER_MIN_DEADLINE_BUFFER_SECS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(120);
+
         Self {
             network,
             port,
@@ -172,6 +192,9 @@ impl EngineConfig {
             dry_run,
             watcher_poll_ms,
             feed_poll_ms,
+            allowed_origins,
+            api_auth_token,
+            min_fill_deadline_buffer_secs,
         }
     }
 }

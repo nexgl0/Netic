@@ -18,6 +18,7 @@ library SafeTransferLib {
     error TransferFromFailed();
 
     function safeTransfer(IERC20 token, address to, uint256 amount) internal {
+        if (address(token).code.length == 0) revert TransferFailed();
         (bool ok, bytes memory data) = address(token).call(
             abi.encodeWithSelector(IERC20.transfer.selector, to, amount)
         );
@@ -27,6 +28,7 @@ library SafeTransferLib {
     }
 
     function safeTransferFrom(IERC20 token, address from, address to, uint256 amount) internal {
+        if (address(token).code.length == 0) revert TransferFromFailed();
         (bool ok, bytes memory data) = address(token).call(
             abi.encodeWithSelector(IERC20.transferFrom.selector, from, to, amount)
         );

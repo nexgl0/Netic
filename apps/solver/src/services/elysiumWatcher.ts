@@ -234,8 +234,9 @@ export class ElysiumOnChainWatcher {
       const grossUsdc = Number(formatUnits(args.grossAmount, 6));
       const txHash = log.transactionHash;
 
-      // Read authoritative on-chain status (1 = PENDING, 2 = FILLED, 3 = REFUNDED)
+      // Read authoritative on-chain status (1 = PENDING, 2 = FILLED, 3 = REFUNDED) & deadline
       let statusNum = 1;
+      let onChainDeadline = args.deadline ? Number(args.deadline) : 0;
       let existingFillHash: Hex | undefined;
       try {
         const onChainOrder = await this.publicClient.readContract({
@@ -245,6 +246,7 @@ export class ElysiumOnChainWatcher {
           args: [orderIdBig]
         });
         statusNum = Number(onChainOrder.status);
+        onChainDeadline = Number(onChainOrder.deadline);
         if (
           onChainOrder.hyperCoreTxHash &&
           onChainOrder.hyperCoreTxHash !==
@@ -271,7 +273,17 @@ export class ElysiumOnChainWatcher {
         `[ElysiumWatcher] BridgeRequested #${orderIdStr} | user=${args.user} | gross=${grossUsdc} USDC | status=${statusNum} | tx=${txHash}`
       );
 
-      if (statusNum === 1 && this.canWriteOnChain) {
+      // SEC-03: Enforce deadline safety buffer so solver never races permissionless refundExpired()
+      const nowSec = Math.floor(Date.now() / 1000);
+      const hasDeadlineBuffer =
+        onChainDeadline === 0 ||
+        onChainDeadline >= nowSec + this.config.minFillDeadlineBufferSecs;
+
+      if (!hasDeadlineBuffer) {
+        console.warn(
+          `[ElysiumWatcher] Skipping confirmFill #${orderIdStr}: deadline too close (< ${this.config.minFillDeadlineBufferSecs}s safety buffer)`
+        );
+      } else if (statusNum === 1 && this.canWriteOnChain) {
         void this.autoConfirmFill(
           bridgeAddr,
           orderIdBig,
@@ -295,6 +307,13 @@ export class ElysiumOnChainWatcher {
     this.fillingOrders.add(key);
 
     try {
+      // SEC-02: Hard-block synthetic hyperCoreTxHash on Mainnet so escrow can never settle without verified HyperCore delivery
+      if (this.config.network === "mainnet") {
+        throw new Error(
+          "SEC-02 GUARD: Refusing synthetic hyperCoreTxHash on Mainnet — live HyperCore spot transfer receipt verification required."
+        );
+      }
+
       const hyperCoreTxHash = keccak256(
         toBytes(`netic-hc-fill:${this.chainDef.id}:${key}:${requestTxHash}`)
       );

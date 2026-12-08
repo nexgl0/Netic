@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
-import type { Address } from "viem";
+import {
+  CHAINS,
+  PAPERTRADE_MAINNET_CONTRACTS,
+  buildWithdrawToCoreTypedData
+} from "@epb/sdk";
+import { parseUnits, type Address } from "viem";
 
 export type WithdrawChainId = "elysium" | "hypercore" | "hyperevm" | "arbitrum";
+
+const WITHDRAW_DEST_CHAIN_ID: Record<WithdrawChainId, number> = {
+  elysium: CHAINS.elysiumMainnet.id,
+  hypercore: CHAINS.hyperEvmMainnet.id,
+  hyperevm: CHAINS.hyperEvmMainnet.id,
+  arbitrum: 42161
+};
 
 interface WithdrawRouteConfig {
   id: WithdrawChainId;
@@ -115,21 +127,55 @@ export function WithdrawModal({
     setSubmitting(true);
 
     try {
-      // Papertrade security invariant: withdrawals ALWAYS require the user's real main wallet signature
+      // Papertrade security invariant (SEC-06): withdrawals ALWAYS require EIP-712 typed-data signature
+      // from the user's real main wallet bound to active chainId + Exchange verifyingContract + deadline + nonce.
       if (window.ethereum && walletAddress && !isDemoWallet) {
-        const message = [
-          "Netic Non-Custodial Withdrawal Authorization (withdrawToCoreBySig)",
-          `Account: ${walletAddress}`,
-          `Destination Chain: ${route.name}`,
-          `Recipient: ${destination}`,
-          `Amount: ${gross.toFixed(2)} USDC`,
-          `Est. Receive: ${netReceive.toFixed(2)} USDC`,
-          `Nonce: ${Date.now()}`
-        ].join("\n");
+        const currentChainHex = (await window.ethereum.request({
+          method: "eth_chainId"
+        })) as string;
+        const activeChainId = parseInt(currentChainHex, 16) || CHAINS.elysiumTestnet.id;
+        const amountUsdc6 = parseUnits(gross.toFixed(6), 6);
+        const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
+        const nonce = BigInt(Date.now());
+
+        const baseTypedData = buildWithdrawToCoreTypedData(
+          {
+            user: walletAddress,
+            recipient: destination as Address,
+            amountUsdc6,
+            destinationChainId: WITHDRAW_DEST_CHAIN_ID[selectedChain],
+            deadline,
+            nonce
+          },
+          activeChainId,
+          PAPERTRADE_MAINNET_CONTRACTS.exchange
+        );
+
+        const eip712Payload = {
+          types: {
+            EIP712Domain: [
+              { name: "name", type: "string" },
+              { name: "version", type: "string" },
+              { name: "chainId", type: "uint256" },
+              { name: "verifyingContract", type: "address" }
+            ],
+            ...baseTypedData.types
+          },
+          primaryType: baseTypedData.primaryType,
+          domain: baseTypedData.domain,
+          message: {
+            user: baseTypedData.message.user,
+            recipient: baseTypedData.message.recipient,
+            amountUsdc6: baseTypedData.message.amountUsdc6.toString(),
+            destinationChainId: String(baseTypedData.message.destinationChainId),
+            deadline: baseTypedData.message.deadline.toString(),
+            nonce: baseTypedData.message.nonce.toString()
+          }
+        };
 
         await window.ethereum.request({
-          method: "personal_sign",
-          params: [message, walletAddress]
+          method: "eth_signTypedData_v4",
+          params: [walletAddress, JSON.stringify(eip712Payload)]
         });
       }
 

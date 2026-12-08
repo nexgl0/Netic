@@ -135,6 +135,12 @@ describe("EPB Solver & Keeper Backend Services", () => {
       elysiumCreateTxHash: txHash
     });
     assert.equal(synced.onChainOrderId, "7");
+    // SEC-01 regression: another wallet cannot cancel a user's order
+    assert.equal(
+      keeper.cancelOrder(synced.id, "0x9999999999999999999999999999999999999999"),
+      false
+    );
+    assert.equal(keeper.listOrders()[0].state, "ACTIVE");
     assert.equal(keeper.markOnChainCancelled("7"), true);
     assert.equal(keeper.listOrders()[0].state, "CANCELLED");
   });

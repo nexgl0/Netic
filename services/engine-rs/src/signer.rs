@@ -1,4 +1,4 @@
-use crate::config::EngineConfig;
+use crate::config::{EngineConfig, NetworkMode};
 use alloy::network::{EthereumWallet, TransactionBuilder};
 use alloy::primitives::{keccak256, Address, FixedBytes, U256};
 use alloy::providers::{Provider, ProviderBuilder};
@@ -10,6 +10,7 @@ use serde::Serialize;
 use std::collections::HashSet;
 use std::str::FromStr;
 use std::sync::RwLock;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::Mutex;
 use tracing::{error, info, warn};
 
@@ -85,9 +86,11 @@ struct SignerTelemetry {
 /// Production Alloy on-chain transaction signer with serialized nonce pipeline
 /// for high-frequency 100ms Elysium L2 `confirmFill` and `markExecuted` settlements.
 pub struct AlloySettlementExecutor {
+    network: NetworkMode,
     chain_id: u64,
     rpc_url: String,
     dry_run: bool,
+    min_fill_deadline_buffer_secs: u64,
     fast_bridge_address: Option<Address>,
     order_registry_address: Option<Address>,
     signer: Option<PrivateKeySigner>,
@@ -117,9 +120,11 @@ impl AlloySettlementExecutor {
             .and_then(|a| Address::from_str(a).ok());
 
         Self {
+            network: config.network,
             chain_id: config.elysium_chain_id,
             rpc_url: config.elysium_rpc_url.clone(),
             dry_run: config.dry_run,
+            min_fill_deadline_buffer_secs: config.min_fill_deadline_buffer_secs,
             fast_bridge_address,
             order_registry_address,
             signer,
@@ -262,9 +267,14 @@ impl AlloySettlementExecutor {
         Ok(tx_hash_hex)
     }
 
-    /// Reads `ElysiumFastBridge.getOrder(orderId)` on-chain to verify status == PENDING (1)
-    /// before submitting `confirmFill(...)`.
-    async fn is_bridge_order_pending(&self, bridge_addr: Address, order_id: u128) -> Result<bool, String> {
+    /// Reads `ElysiumFastBridge.getOrder(orderId)` on-chain to verify:
+    /// 1. status == PENDING (1)
+    /// 2. deadline >= now + min_fill_deadline_buffer_secs (SEC-03 anti-refund race guard)
+    async fn is_bridge_order_fillable(
+        &self,
+        bridge_addr: Address,
+        order_id: u128,
+    ) -> Result<bool, String> {
         let rpc_url: reqwest::Url = self
             .rpc_url
             .parse()
@@ -282,7 +292,27 @@ impl AlloySettlementExecutor {
             .map_err(|e| format!("getOrder({order_id}) eth_call failed: {e}"))?;
         let decoded = IElysiumFastBridge::getOrderCall::abi_decode_returns(&raw)
             .map_err(|e| format!("getOrder({order_id}) decode failed: {e}"))?;
-        Ok(decoded.status == 1)
+
+        if decoded.status != 1 {
+            return Ok(false);
+        }
+
+        let now_sec = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if decoded.deadline < now_sec.saturating_add(self.min_fill_deadline_buffer_secs) {
+            warn!(
+                order_id = order_id,
+                deadline = decoded.deadline,
+                now_sec = now_sec,
+                buffer = self.min_fill_deadline_buffer_secs,
+                "[AlloySigner] Skipping confirmFill: order deadline inside safety buffer"
+            );
+            return Ok(false);
+        }
+
+        Ok(true)
     }
 
     /// Verifies an observed `BridgeRequested` order is still PENDING and submits `confirmFill(...)`.
@@ -294,6 +324,13 @@ impl AlloySettlementExecutor {
     ) -> Result<Option<FillExecutionOutcome>, String> {
         if !self.can_write_on_chain() {
             return Ok(None);
+        }
+        // SEC-02: Hard-block synthetic fill refs on Mainnet until verified HyperCore settlement receipt is integrated
+        if self.network == NetworkMode::Mainnet {
+            return Err(
+                "SEC-02 GUARD: Refusing synthetic HyperCore fill hash on Mainnet — live HyperCore settlement verification required"
+                    .to_string(),
+            );
         }
         let Some(bridge_addr) = self.fast_bridge_address else {
             return Ok(None);
@@ -311,7 +348,7 @@ impl AlloySettlementExecutor {
         }
 
         let res = async {
-            if !self.is_bridge_order_pending(bridge_addr, order_id).await? {
+            if !self.is_bridge_order_fillable(bridge_addr, order_id).await? {
                 return Ok(None);
             }
 
@@ -461,5 +498,21 @@ mod tests {
         let expected_exec_sel =
             &keccak256(b"markExecuted(uint256,uint128,bytes32)")[..4];
         assert_eq!(&exec_calldata[..4], expected_exec_sel);
+    }
+
+    #[tokio::test]
+    async fn blocks_synthetic_confirm_fill_on_mainnet() {
+        let mut cfg = EngineConfig::from_env();
+        cfg.network = NetworkMode::Mainnet;
+        cfg.dry_run = false;
+        cfg.solver_private_key = Some(ANVIL_TEST_KEY.to_string());
+        cfg.fast_bridge_address = Some("0xfed336e864f0be654c834d4a05715b1454a12ff1".to_string());
+
+        let exec = AlloySettlementExecutor::from_config(&cfg);
+        let err = exec
+            .confirm_bridge_fill(1, 15, "0x1234")
+            .await
+            .unwrap_err();
+        assert!(err.contains("SEC-02 GUARD"));
     }
 }

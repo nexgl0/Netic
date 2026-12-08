@@ -46,6 +46,8 @@ export interface SolverInventory {
   avgFillLatencyMs: number;
 }
 
+const MAX_TRACKED_BRIDGE_ORDERS = 2_000;
+
 /**
  * Handles quoting, validation, and instant HyperCore fulfillment for ElysiumFastBridge intents.
  */
@@ -59,6 +61,18 @@ export class BridgeSolverService {
   private nextSeq = 1;
 
   constructor(private readonly config: SolverConfig) {}
+
+  private evictIfOverCapacity() {
+    if (this.orders.size < MAX_TRACKED_BRIDGE_ORDERS) return;
+    for (const [id, ord] of this.orders.entries()) {
+      if (ord.state === "FILLED" || ord.state === "REFUNDED") {
+        this.orders.delete(id);
+        if (this.orders.size < MAX_TRACKED_BRIDGE_ORDERS) return;
+      }
+    }
+    const oldestKey = this.orders.keys().next().value;
+    if (oldestKey) this.orders.delete(oldestKey);
+  }
 
   quote(req: BridgeQuoteRequest): BridgeQuote {
     const grossUsdc = Number(req.grossUsdc);
@@ -134,6 +148,7 @@ export class BridgeSolverService {
         params.elysiumTxHash || `0x${crypto.createHash("sha256").update(orderId).digest("hex")}`
     };
 
+    this.evictIfOverCapacity();
     this.orders.set(orderId, order);
 
     // In dry-run mode (or API-only simulated orders without real on-chain tx), simulate 1.2s sweep
@@ -199,6 +214,7 @@ export class BridgeSolverService {
       hyperCoreTxHash: params.hyperCoreTxHash
     };
 
+    this.evictIfOverCapacity();
     this.orders.set(key, order);
     return order;
   }

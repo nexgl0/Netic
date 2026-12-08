@@ -54,6 +54,7 @@ contract ConditionalOrderRegistry {
     uint16 public constant MAX_TRAILING_BPS = 5000; // 50%
 
     address public owner;
+    address public pendingOwner;
     uint256 public nextOrderId = 1;
     uint256 public totalActiveOrders;
     uint256 public totalExecutedOrders;
@@ -87,6 +88,8 @@ contract ConditionalOrderRegistry {
     );
     event OrderExpired(uint256 indexed orderId, address indexed user);
     event KeeperUpdated(address indexed keeper, bool approved);
+    event OwnershipTransferStarted(address indexed currentOwner, address indexed newPendingOwner);
+    event OwnershipTransferred(address indexed oldOwner, address indexed newOwner);
 
     // -------------------------------------------------------------------------
     // Errors
@@ -95,6 +98,7 @@ contract ConditionalOrderRegistry {
     error Unauthorized();
     error ZeroAddress();
     error InvalidTriggerPrice();
+    error TriggerConditionNotMet();
     error StopLossInsideBustZone();
     error InvalidExpiry();
     error InvalidLeverage();
@@ -252,6 +256,25 @@ contract ConditionalOrderRegistry {
         if (executionPriceE8 == 0) revert InvalidTriggerPrice();
         if (papertradeTxHash == bytes32(0)) revert ZeroTxHash();
 
+        // Enforce on-chain that reported execution price actually satisfies the order's trigger
+        if (order.orderType == OrderType.TAKE_PROFIT) {
+            if (order.isLong && executionPriceE8 < order.triggerPriceE8) {
+                revert TriggerConditionNotMet();
+            }
+            if (!order.isLong && executionPriceE8 > order.triggerPriceE8) {
+                revert TriggerConditionNotMet();
+            }
+        } else if (
+            order.orderType == OrderType.STOP_LOSS || order.orderType == OrderType.LIMIT_OPEN
+        ) {
+            if (order.isLong && executionPriceE8 > order.triggerPriceE8) {
+                revert TriggerConditionNotMet();
+            }
+            if (!order.isLong && executionPriceE8 < order.triggerPriceE8) {
+                revert TriggerConditionNotMet();
+            }
+        }
+
         order.status = OrderStatus.EXECUTED;
         order.executedPriceE8 = executionPriceE8;
         order.papertradeTxHash = papertradeTxHash;
@@ -281,6 +304,19 @@ contract ConditionalOrderRegistry {
         if (keeper == address(0)) revert ZeroAddress();
         approvedKeepers[keeper] = approved;
         emit KeeperUpdated(keeper, approved);
+    }
+
+    function transferOwnership(address newOwner) external onlyOwner {
+        if (newOwner == address(0)) revert ZeroAddress();
+        pendingOwner = newOwner;
+        emit OwnershipTransferStarted(owner, newOwner);
+    }
+
+    function acceptOwnership() external {
+        if (msg.sender != pendingOwner) revert Unauthorized();
+        emit OwnershipTransferred(owner, pendingOwner);
+        owner = pendingOwner;
+        pendingOwner = address(0);
     }
 
     function getOrder(uint256 orderId) external view returns (ConditionalOrder memory) {

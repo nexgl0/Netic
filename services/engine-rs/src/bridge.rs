@@ -104,6 +104,8 @@ fn sha256_hex(seed: &str) -> String {
     format!("0x{}", hex::encode(h.finalize()))
 }
 
+const MAX_TRACKED_BRIDGE_ORDERS: usize = 2_000;
+
 struct BridgeInner {
     orders: HashMap<String, TrackedBridgeOrder>,
     hyper_core_liquidity_usdc: f64,
@@ -112,6 +114,28 @@ struct BridgeInner {
     total_filled_volume_usdc: f64,
     total_filled_orders: u64,
     next_seq: u64,
+}
+
+impl BridgeInner {
+    fn evict_if_needed(&mut self) {
+        if self.orders.len() < MAX_TRACKED_BRIDGE_ORDERS {
+            return;
+        }
+        let settled_keys: Vec<String> = self
+            .orders
+            .iter()
+            .filter(|(_, o)| {
+                o.state == BridgeOrderState::Filled || o.state == BridgeOrderState::Refunded
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in settled_keys {
+            self.orders.remove(&k);
+            if self.orders.len() < MAX_TRACKED_BRIDGE_ORDERS {
+                return;
+            }
+        }
+    }
 }
 
 /// Thread-safe Rust Fast-Bridge Solver for Elysium -> Papertrade HyperCore instant funding.
@@ -231,6 +255,7 @@ impl BridgeSolver {
             hyper_core_tx_hash: None,
         };
 
+        guard.evict_if_needed();
         guard.orders.insert(order_id, order.clone());
         Ok(order)
     }
@@ -286,6 +311,7 @@ impl BridgeSolver {
             hyper_core_tx_hash: None,
         };
 
+        guard.evict_if_needed();
         guard.orders.insert(key, order.clone());
         order
     }

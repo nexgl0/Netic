@@ -18,6 +18,9 @@ export interface SolverConfig {
   maxOrderUsdc: number;
   dryRun: boolean;
   watcherPollMs: number;
+  allowedOrigins: string[];
+  apiAuthToken?: string;
+  minFillDeadlineBufferSecs: number;
 }
 
 const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
@@ -50,6 +53,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): SolverConfig {
     parsePrivateKey(env.KEEPER_PRIVATE_KEY) ??
     parsePrivateKey(env.DEPLOYER_PRIVATE_KEY);
 
+  const allowedOrigins = (
+    env.ALLOWED_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173"
+  )
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   return {
     network,
     port: Number(env.SOLVER_PORT ?? 8787),
@@ -67,6 +77,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): SolverConfig {
     minBridgeUsdc: Number(env.SOLVER_MIN_USDC ?? 10),
     maxOrderUsdc: Number(env.SOLVER_MAX_ORDER_USDC ?? 25_000),
     dryRun: env.SOLVER_DRY_RUN !== "false",
-    watcherPollMs: Number(env.SOLVER_WATCHER_POLL_MS ?? 1500)
+    watcherPollMs: Number(env.SOLVER_WATCHER_POLL_MS ?? 1500),
+    allowedOrigins,
+    apiAuthToken: env.SOLVER_API_AUTH_TOKEN?.trim() || undefined,
+    minFillDeadlineBufferSecs: Number(env.SOLVER_MIN_DEADLINE_BUFFER_SECS ?? 120)
   };
 }

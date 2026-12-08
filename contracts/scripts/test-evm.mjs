@@ -273,9 +273,18 @@ async function runTests() {
     const active = await h.read(registryAddr, ConditionalOrderRegistry, "totalActiveOrders");
     assert.equal(active, 2n);
 
-    const exec = await h.write(keeper, registryAddr, ConditionalOrderRegistry, "markExecuted", [
+    // SEC-04 regression: premature keeper execution above LONG SL trigger ($99,961 > $99,960) must revert
+    const prematureExec = await h.write(keeper, registryAddr, ConditionalOrderRegistry, "markExecuted", [
       2n,
       99_961_00000000n,
+      keccak256(toBytes("pt-close-premature"))
+    ]);
+    assert.ok(prematureExec.execResult.exceptionError, "premature markExecuted above LONG SL must revert");
+
+    // Valid keeper execution at $99,959 (<= $99,960 SL trigger) succeeds
+    const exec = await h.write(keeper, registryAddr, ConditionalOrderRegistry, "markExecuted", [
+      2n,
+      99_959_00000000n,
       keccak256(toBytes("pt-close-1"))
     ]);
     assert.equal(exec.execResult.exceptionError, undefined, "keeper markExecuted should succeed");

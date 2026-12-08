@@ -27,6 +27,8 @@ export interface ManagedConditionalOrder {
   papertradeCloseTxHash?: string;
 }
 
+const MAX_TRACKED_CONDITIONAL_ORDERS = 2_000;
+
 /**
  * Watches live Hyperliquid BBO ticks and fires Papertrade close/open intents
  * for orders registered on Elysium's `ConditionalOrderRegistry`.
@@ -34,6 +36,19 @@ export interface ManagedConditionalOrder {
 export class OrderKeeperService {
   private orders = new Map<string, ManagedConditionalOrder>();
   private nextId = 1;
+
+  private evictIfOverCapacity() {
+    if (this.orders.size < MAX_TRACKED_CONDITIONAL_ORDERS) return;
+    for (const [id, ord] of this.orders.entries()) {
+      if (ord.state !== "ACTIVE") {
+        this.orders.delete(id);
+        if (this.orders.size < MAX_TRACKED_CONDITIONAL_ORDERS) return;
+      }
+    }
+    if (this.orders.size >= MAX_TRACKED_CONDITIONAL_ORDERS) {
+      throw new Error("Order capacity limit reached");
+    }
+  }
 
   createOrder(input: {
     user: string;
@@ -81,6 +96,7 @@ export class OrderKeeperService {
       createdAt: Date.now()
     };
 
+    this.evictIfOverCapacity();
     this.orders.set(id, order);
     return order;
   }
@@ -116,6 +132,7 @@ export class OrderKeeperService {
       createdAt: Date.now(),
       elysiumCreateTxHash: input.elysiumCreateTxHash
     };
+    this.evictIfOverCapacity();
     this.orders.set(id, order);
     return order;
   }
@@ -131,9 +148,15 @@ export class OrderKeeperService {
     }
   }
 
-  cancelOrder(id: string): boolean {
+  cancelOrder(id: string, requesterAddress?: string): boolean {
     const order = this.orders.get(id);
     if (!order || order.state !== "ACTIVE") return false;
+    if (
+      requesterAddress &&
+      order.user.toLowerCase() !== requesterAddress.toLowerCase()
+    ) {
+      return false;
+    }
     order.state = "CANCELLED";
     return true;
   }

@@ -93,9 +93,32 @@ fn deterministic_tx_hash(seed: &str) -> String {
     format!("0x{}", hex::encode(hasher.finalize()))
 }
 
+const MAX_TRACKED_ORDERS: usize = 2_000;
+
 struct KeeperInner {
     orders: HashMap<String, ManagedConditionalOrder>,
     next_id: u64,
+}
+
+impl KeeperInner {
+    fn ensure_capacity(&mut self) -> Result<(), String> {
+        if self.orders.len() < MAX_TRACKED_ORDERS {
+            return Ok(());
+        }
+        let inactive_keys: Vec<String> = self
+            .orders
+            .iter()
+            .filter(|(_, o)| o.state != ConditionalOrderState::Active)
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in inactive_keys {
+            self.orders.remove(&k);
+            if self.orders.len() < MAX_TRACKED_ORDERS {
+                return Ok(());
+            }
+        }
+        Err("Order capacity limit reached".to_string())
+    }
 }
 
 /// Zero-GC-pause 100ms Conditional Order Keeper enforcing Papertrade's hard-bust safety guard.
@@ -143,6 +166,7 @@ impl OrderKeeper {
         }
 
         let mut guard = self.inner.write().expect("keeper lock poisoned");
+        guard.ensure_capacity()?;
         let id = format!("ORD-{:04}", guard.next_id);
         guard.next_id += 1;
 
@@ -214,9 +238,18 @@ impl OrderKeeper {
     }
 
     pub fn cancel_order(&self, id: &str) -> bool {
+        self.cancel_order_for_user(id, None)
+    }
+
+    pub fn cancel_order_for_user(&self, id: &str, requester: Option<&str>) -> bool {
         let mut guard = self.inner.write().expect("keeper lock poisoned");
         if let Some(order) = guard.orders.get_mut(id) {
             if order.state == ConditionalOrderState::Active {
+                if let Some(req_addr) = requester {
+                    if !order.user.eq_ignore_ascii_case(req_addr) {
+                        return false;
+                    }
+                }
                 order.state = ConditionalOrderState::Cancelled;
                 return true;
             }

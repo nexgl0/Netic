@@ -121,7 +121,11 @@ contract ElysiumContractsTest {
         require(registry.totalActiveOrders() == 2, "active count");
 
         vm.prank(keeper);
-        registry.markExecuted(slId, 99_961_00000000, keccak256("pt-close-tx"));
+        vm.expectRevert(ConditionalOrderRegistry.TriggerConditionNotMet.selector);
+        registry.markExecuted(slId, 99_961_00000000, keccak256("pt-close-premature"));
+
+        vm.prank(keeper);
+        registry.markExecuted(slId, 99_959_00000000, keccak256("pt-close-tx"));
         require(registry.totalExecutedOrders() == 1, "executed count");
     }
 
