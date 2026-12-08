@@ -70,7 +70,7 @@ export function LandingPage({
             <span className="hero-sep">·</span>
             <span>4-SECOND RAIL</span>
             <span className="hero-sep">·</span>
-            <span>{network === "mainnet" ? "ELYSIUM 99901" : "TESTNET 99801"}</span>
+            <span>{network === "mainnet" ? "ELYSIUM" : "ELYSIUM TESTNET"}</span>
           </div>
 
           <h1 className="hero-headline">
@@ -123,7 +123,7 @@ export function LandingPage({
           >
             <span className="hero-dot-live" aria-hidden="true" />
             <span>
-              {network === "mainnet" ? "Elysium 99901 · 100ms live" : "Testnet 99801 · 100ms"}
+              {network === "mainnet" ? "Elysium · 100ms live" : "Elysium Testnet · 100ms"}
             </span>
           </button>
 
