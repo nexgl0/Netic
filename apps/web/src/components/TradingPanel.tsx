@@ -280,7 +280,7 @@ export function TradingPanel({
 
       <div className="kv-list">
         <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer" }}>
-          <span style={{ fontWeight: 600 }}>Attach Elysium 100ms Bracket TP/SL</span>
+          <span style={{ fontWeight: 600 }}>TP/SL Orders</span>
           <input
             type="checkbox"
             checked={enableBracket}
