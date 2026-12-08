@@ -97,33 +97,103 @@ export function useMarketData() {
 
   useEffect(() => {
     let cancelled = false;
+    let lastSolverMissAt = 0;
+    const SOLVER_RETRY_COOLDOWN_MS = 30_000;
+
+    const buildDirectTick = (
+      symbol: MarketSymbol,
+      mid: number,
+      halfSpreadFrac: number
+    ): LiveBboTick => {
+      const hs = mid * halfSpreadFrac;
+      const bid = Number((mid - hs).toFixed(2));
+      const ask = Number((mid + hs).toFixed(2));
+      return {
+        symbol,
+        bid,
+        ask,
+        mid: Number(mid.toFixed(2)),
+        spreadBps: Number((((ask - bid) / mid) * 10_000).toFixed(2)),
+        source: "hyperliquid-direct",
+        updatedAt: Date.now()
+      };
+    };
+
+    const pollHyperliquidDirect = async (): Promise<boolean> => {
+      try {
+        const resp = await fetch("https://api.hyperliquid.xyz/info", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "allMids" })
+        });
+        if (!resp.ok || cancelled) return false;
+        const mids = (await resp.json()) as Record<string, string>;
+        const btcMid = Number(mids.BTC);
+        const ethMid = Number(mids.ETH);
+        if (!Number.isFinite(btcMid) || btcMid <= 0 || !Number.isFinite(ethMid) || ethMid <= 0) {
+          return false;
+        }
+        const btcTick = buildDirectTick("BTC", btcMid, 0.00001);
+        const ethTick = buildDirectTick("ETH", ethMid, 0.000025);
+        setTicks({ BTC: btcTick, ETH: ethTick });
+        setRisk((prev) => ({
+          ...prev,
+          solverConnected: false,
+          bboSpreadBps: { BTC: btcTick.spreadBps, ETH: ethTick.spreadBps }
+        }));
+        return true;
+      } catch {
+        return false;
+      }
+    };
 
     const poll = async () => {
-      try {
-        const [mResp, rResp] = await Promise.all([
-          fetch(`${SOLVER_API}/api/markets`),
-          fetch(`${SOLVER_API}/api/risk`)
-        ]);
-        if (mResp.ok && rResp.ok && !cancelled) {
-          const mJson = (await mResp.json()) as {
-            ticks: Record<MarketSymbol, LiveBboTick>;
-            activeCurve: PayoutCurveMode;
-          };
-          const rJson = (await rResp.json()) as {
-            telemetry: Omit<RiskSnapshot, "solverConnected" | "solverInventory">;
-            solverInventory?: SolverInventorySnapshot;
-          };
-          setTicks(mJson.ticks);
-          setRisk((prev) => ({
-            ...rJson.telemetry,
-            solverConnected: true,
-            solverInventory: rJson.solverInventory ?? prev.solverInventory
-          }));
-          return;
+      const shouldTrySolver =
+        lastSolverMissAt === 0 || Date.now() - lastSolverMissAt >= SOLVER_RETRY_COOLDOWN_MS;
+
+      if (shouldTrySolver) {
+        try {
+          const [mResp, rResp] = await Promise.all([
+            fetch(`${SOLVER_API}/api/markets`),
+            fetch(`${SOLVER_API}/api/risk`)
+          ]);
+          const mCt = mResp.headers.get("content-type") ?? "";
+          const rCt = rResp.headers.get("content-type") ?? "";
+          if (
+            mResp.ok &&
+            rResp.ok &&
+            mCt.includes("application/json") &&
+            rCt.includes("application/json") &&
+            !cancelled
+          ) {
+            const mJson = (await mResp.json()) as {
+              ticks?: Record<MarketSymbol, LiveBboTick>;
+              activeCurve?: PayoutCurveMode;
+            };
+            const rJson = (await rResp.json()) as {
+              telemetry?: Omit<RiskSnapshot, "solverConnected" | "solverInventory">;
+              solverInventory?: SolverInventorySnapshot;
+            };
+            if (mJson.ticks && rJson.telemetry) {
+              lastSolverMissAt = 0;
+              setTicks(mJson.ticks);
+              setRisk((prev) => ({
+                ...rJson.telemetry!,
+                solverConnected: true,
+                solverInventory: rJson.solverInventory ?? prev.solverInventory
+              }));
+              return;
+            }
+          }
+          lastSolverMissAt = Date.now();
+        } catch {
+          lastSolverMissAt = Date.now();
         }
-      } catch {
-        // Fallback: smooth local simulated BBO stream when solver isn't running locally
       }
+
+      // Direct Hyperliquid live BBO fallback (keeps prices & chart 100% live on static hosting)
+      const directOk = await pollHyperliquidDirect();
+      if (directOk || cancelled) return;
 
       if (!cancelled) {
         setTicks((prev) => {
@@ -152,7 +222,7 @@ export function useMarketData() {
     };
 
     void poll();
-    const timer = setInterval(() => void poll(), 1800);
+    const timer = setInterval(() => void poll(), 2000);
     return () => {
       cancelled = true;
       clearInterval(timer);
