@@ -1,0 +1,27 @@
+{
+  "name": "elysium-paper-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Non-custodial Fast-Bridge, Papertrade Builder Terminal, 100ms Elysium Automation & Risk Telemetry",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "contracts"
+  ],
+  "scripts": {
+    "build": "npm run build -w @epb/sdk && npm run build -w @epb/contracts && npm run build -w @epb/solver && npm run build -w @epb/web",
+    "test": "npm run test -w @epb/sdk && npm run test -w @epb/contracts && npm run test -w @epb/solver",
+    "dev:solver": "npm run dev -w @epb/solver",
+    "dev:web": "npm run dev -w @epb/web",
+    "wallet:new": "npm run wallet:new -w @epb/contracts",
+    "deploy:testnet": "npm run deploy:testnet -w @epb/contracts",
+    "deploy:mainnet": "npm run deploy:mainnet -w @epb/contracts",
+    "mainnet:preflight": "npm run mainnet:preflight -w @epb/contracts",
+    "builder:claim": "npm run builder:claim -w @epb/contracts",
+    "smoke:testnet": "npm run smoke:testnet -w @epb/contracts",
+    "typecheck": "npm run typecheck -w @epb/sdk && npm run typecheck -w @epb/solver && npm run typecheck -w @epb/web"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

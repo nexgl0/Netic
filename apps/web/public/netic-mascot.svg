@@ -1,0 +1,122 @@
+<svg viewBox="0 0 120 120" width="120" height="120" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="netic-mascot-clip">
+      <circle cx="60" cy="60" r="55" />
+    </clipPath>
+    <linearGradient id="netic-mascot-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0E1D24" />
+      <stop offset="100%" stop-color="#09151B" />
+    </linearGradient>
+    <linearGradient id="netic-mascot-visor" x1="4%" y1="78%" x2="96%" y2="20%">
+      <stop offset="0%" stop-color="#35D0F5" />
+      <stop offset="18%" stop-color="#FFE600" />
+      <stop offset="44%" stop-color="#FF5900" />
+      <stop offset="60%" stop-color="#E61919" />
+      <stop offset="82%" stop-color="#FFD800" />
+      <stop offset="100%" stop-color="#C6F08A" />
+    </linearGradient>
+    <linearGradient id="netic-mascot-sheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="netic-mascot-frame" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5B6168" />
+      <stop offset="45%" stop-color="#22262B" />
+      <stop offset="100%" stop-color="#4A5056" />
+    </linearGradient>
+  </defs>
+
+  <circle cx="60" cy="60" r="55" fill="url(#netic-mascot-bg)" />
+
+  <g clip-path="url(#netic-mascot-clip)">
+    <g transform="translate(-10, 6) scale(1.22)">
+      <!-- Frog Silhouette -->
+      <path
+        d="M14 128 C11 94, 13 62, 16 44 C17 34, 23 26, 31 22 C38 14, 52 13, 60 18 C67 13, 81 14, 87 23 C95 27, 99 34, 96 42 C103 50, 111 69, 115 98 L117 128 Z"
+        fill="#008E9B"
+        stroke="#071014"
+        stroke-width="3.2"
+        stroke-linejoin="round"
+      />
+
+      <!-- Top Head Highlight -->
+      <path
+        d="M32 24 C40 17, 51 17, 58 21 C65 17, 77 17, 83 24"
+        fill="none"
+        stroke="#19A9B5"
+        stroke-width="2"
+        stroke-linecap="round"
+        opacity="0.65"
+      />
+
+      <!-- Peeking Eyes -->
+      <ellipse cx="32" cy="30" rx="5.5" ry="3.4" fill="#FFFFFF" stroke="#071014" stroke-width="2" />
+      <circle cx="31.5" cy="30.2" r="1.7" fill="#071014" />
+      <ellipse cx="67.5" cy="30" rx="5.5" ry="3.6" fill="#FFFFFF" stroke="#071014" stroke-width="2" />
+      <circle cx="66.5" cy="30.2" r="1.9" fill="#071014" />
+
+      <!-- Thick Red Lips -->
+      <path
+        d="M27 42.5 C42 38, 72 36.5, 92 38 C96 38.4, 97.5 42, 95 44.5 C99 46.5, 99 51.5, 93 52.8 C73 54.5, 43 52.5, 28 54.8 C22.5 55.6, 20.5 51.5, 22.5 48.2 C20.5 45.2, 22.5 43.2, 27 42.5 Z"
+        fill="#ED1C24"
+        stroke="#071014"
+        stroke-width="3"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M25 48.8 C43 45.2, 70 44.2, 94.5 44.8"
+        fill="none"
+        stroke="#071014"
+        stroke-width="2.6"
+        stroke-linecap="round"
+      />
+
+      <!-- Steepled Hands -->
+      <g stroke="#071014" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="#008E9B">
+        <path d="M35 128 C37 104, 43 85, 49 77 C54 71, 69 70, 86 73 C91 74, 91 81, 84 82 L62 84 C75 84, 91 83, 93 88 C94 92, 85 95, 66 96 C78 96, 89 98, 88 103 C87 108, 71 109, 54 108 L51 128" />
+        <path d="M88 73 C98 74, 104 83, 105 97 L107 128" fill="none" />
+        <path d="M62 84 C57 84.5, 56 88.5, 61 89.5 L87 89" fill="none" />
+        <path d="M58 96 C55 97, 55 101, 60 101.5 L84 101" fill="none" />
+      </g>
+
+      <!-- Speed-Shades Visor -->
+      <g>
+        <path
+          d="M11 21 L29 22.5 L28 29.5 L15 26.5 Z"
+          fill="url(#netic-mascot-frame)"
+          stroke="#0C1014"
+          stroke-width="1.6"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M22 21.5 C40 19.5, 66 18.2, 83 18.5 C88 18.8, 92 21.5, 93 24.5 L86 23.5 C66 22, 41 23, 25 25 Z"
+          fill="url(#netic-mascot-frame)"
+          stroke="#0C1014"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M27 24 C43 22, 68 20.5, 86 21.5 C92.5 22, 95.5 25.5, 92 29.5 C88 34, 80 36.2, 71 36.2 C65 36.2, 62 32.5, 59.5 30.2 C57 32.5, 54 36.8, 45 37.2 C35 37.6, 28 35.2, 26.5 30.5 Z"
+          fill="url(#netic-mascot-visor)"
+          stroke="#181D22"
+          stroke-width="1.6"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M29.5 25 C45 23.2, 67 21.8, 84.5 22.6 C88 22.8, 90 24.4, 89 26 C72 25.2, 46 26.5, 30 28.5 Z"
+          fill="url(#netic-mascot-sheen)"
+        />
+        <path
+          d="M57 25.5 C60 25, 64 25.5, 66.5 28.5 C68 31, 68.5 34.8, 66.5 36.5 L62 36.5 C61.5 33, 60 30.2, 58 29.8 C56.5 29.5, 55.8 27, 57 25.5 Z"
+          fill="#23282E"
+          stroke="#0C1014"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+      </g>
+    </g>
+  </g>
+
+  <circle cx="60" cy="60" r="55" fill="none" stroke="#E8392B" stroke-width="5" />
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0F372B"/>
+  <!-- Vermilion bridge arch underside -->
+  <path d="M23 47 C24 38 30 33 41 31 L41 37 L23 23 Z" fill="#E8392B"/>
+  <path d="M23 47 L23 26 L32 33 C27 36 24.5 41 23 47 Z" fill="#C92A1E"/>
+  <!-- Left vertical folded pillar -->
+  <polygon points="15,47 15,21 23,15 23,47" fill="#EFE7DA"/>
+  <polygon points="15,21 23,15 23,25" fill="#FAF6EE"/>
+  <!-- Diagonal origami ribbon -->
+  <polygon points="23,15 41,37 41,49 23,26" fill="#EFE7DA"/>
+  <polygon points="15,21 23,26 23,15" fill="#DDD3C2"/>
+  <!-- Right vertical folded pillar -->
+  <polygon points="41,22 49,17 49,43 41,49" fill="#EFE7DA"/>
+  <polygon points="41,37 49,43 41,49" fill="#FAF6EE"/>
+</svg>

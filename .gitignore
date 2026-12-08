@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+out/
+cache/
+broadcast/
+artifacts/
+.env
+.env.local
+.env.*
+!.env.example
+*.log
+.DS_Store
+coverage/
