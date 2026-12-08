@@ -40,11 +40,15 @@ export function LandingPage({
 
       {/* Top Navigation Bar */}
       <header className="hero-nav">
-        <button type="button" className="hero-brand" onClick={onEnterTrade} title="Netic">
+        <a
+          href="https://www.netictrade.xyz/"
+          className="hero-brand"
+          title="Netic"
+        >
           <span className="hero-brand-name">
             Netic<span className="hero-brand-dot" aria-hidden="true">.</span>
           </span>
-        </button>
+        </a>
 
         <nav className="hero-nav-links" aria-label="Landing Navigation">
           <button type="button" className="hero-nav-link" onClick={onEnterTrade}>
