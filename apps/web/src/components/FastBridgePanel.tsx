@@ -390,10 +390,11 @@ export function FastBridgePanel({
         </div>
 
         {isMainnet && (
-          <div className="side-toggle">
+          <div className="preset-row">
             <button
               type="button"
-              className={`side-btn ${activeRail === "hyperevm" ? "active-long" : ""}`}
+              className={`preset-btn ${activeRail === "hyperevm" ? "active" : ""}`}
+              style={{ padding: "7px 8px", fontSize: 11.5 }}
               onClick={() => {
                 setRail("hyperevm");
                 setError(null);
@@ -404,7 +405,8 @@ export function FastBridgePanel({
             </button>
             <button
               type="button"
-              className={`side-btn ${activeRail === "elysium" ? "active-long" : ""}`}
+              className={`preset-btn ${activeRail === "elysium" ? "active" : ""}`}
+              style={{ padding: "7px 8px", fontSize: 11.5 }}
               onClick={() => {
                 setRail("elysium");
                 setError(null);
@@ -453,7 +455,10 @@ export function FastBridgePanel({
           >
             <div style={{ minWidth: 0 }}>
               <div className="text-muted" style={{ fontSize: 10.5 }}>
-                Your Verified Papertrade Deposit Proxy (Chain 999 / HyperCore)
+                Papertrade CREATE2 Deposit Proxy{" "}
+                {walletAddress
+                  ? `(credits ${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)})`
+                  : "(Chain 999 / HyperCore)"}
               </div>
               <div
                 className="mono"
