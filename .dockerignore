@@ -1,0 +1,9 @@
+.git
+.env
+.env.local
+.env.*
+node_modules
+dist
+target
+contracts/artifacts
+*.log

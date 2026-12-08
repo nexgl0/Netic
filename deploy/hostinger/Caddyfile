@@ -1,0 +1,31 @@
+# Netic Hostinger KVM VPS Reverse Proxy (Auto-HTTPS via Let's Encrypt)
+# Set NETIC_DOMAIN in .env (e.g. app.netic.xyz or :80 for IP-only test)
+{$NETIC_DOMAIN::80} {
+    encode gzip zstd
+
+    header {
+        X-Frame-Options "DENY"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        -Server
+    }
+
+    # SSE real-time stream (disable buffering for 100ms BBO updates)
+    handle /api/stream {
+        reverse_proxy {$BACKEND_UPSTREAM:engine-rs:8787} {
+            flush_interval -1
+        }
+    }
+
+    # Backend REST API (Rust engine-rs by default, or solver-node)
+    handle /api/* {
+        reverse_proxy {$BACKEND_UPSTREAM:engine-rs:8787}
+    }
+
+    # Static React + Vite frontend
+    handle {
+        reverse_proxy web:80
+    }
+}

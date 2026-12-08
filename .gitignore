@@ -9,6 +9,7 @@ artifacts/
 .env.local
 .env.*
 !.env.example
+!**/.env*.example
 *.log
 .DS_Store
 coverage/

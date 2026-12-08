@@ -36,7 +36,13 @@ export interface RiskSnapshot {
   solverInventory: SolverInventorySnapshot;
 }
 
-const SOLVER_API = import.meta.env.VITE_SOLVER_API_URL || "http://localhost:8787";
+const RAW_SOLVER_API = import.meta.env.VITE_SOLVER_API_URL;
+const SOLVER_API =
+  RAW_SOLVER_API !== undefined
+    ? RAW_SOLVER_API.replace(/\/$/, "")
+    : import.meta.env.PROD
+      ? ""
+      : "http://localhost:8787";
 
 const INITIAL_LP: LpBucketState = {
   treasuryUsd: 4_820_000,
