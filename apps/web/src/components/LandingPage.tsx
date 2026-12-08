@@ -7,6 +7,7 @@ interface LandingPageProps {
   onEnterTrade: () => void;
   onEnterWallet: () => void;
   onEnterDashboard: () => void;
+  onEnterDocs: () => void;
 }
 
 export function LandingPage({
@@ -14,7 +15,8 @@ export function LandingPage({
   ticks,
   onEnterTrade,
   onEnterWallet,
-  onEnterDashboard
+  onEnterDashboard,
+  onEnterDocs
 }: LandingPageProps) {
   const btc = ticks.BTC;
   const eth = ticks.ETH;
@@ -52,6 +54,9 @@ export function LandingPage({
           </button>
           <button type="button" className="hero-nav-link" onClick={onEnterDashboard}>
             Dashboard
+          </button>
+          <button type="button" className="hero-nav-link" onClick={onEnterDocs}>
+            Docs
           </button>
         </nav>
 

@@ -392,6 +392,7 @@ export function App() {
         onEnterTrade={() => navigate("terminal")}
         onEnterWallet={() => navigate("wallet")}
         onEnterDashboard={() => navigate("risk")}
+        onEnterDocs={() => navigate("docs")}
       />
     );
   }
