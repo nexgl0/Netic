@@ -93,6 +93,14 @@ export const PAPERTRADE_MAINNET_CONTRACTS = {
   multisig: "0x696292762fD5AC3677a45EdBe54EAECE4194d1F6"
 } as const;
 
+/**
+ * Official verified core token contracts on Elysium Mainnet (Chain 99901).
+ */
+export const ELYSIUM_MAINNET_CONTRACTS = {
+  usdc: "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+  whype: "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+} as const;
+
 export const HYPERLIQUID_ENDPOINTS = {
   mainnet: {
     info: "https://api.hyperliquid.xyz/info",

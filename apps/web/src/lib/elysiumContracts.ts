@@ -12,6 +12,9 @@ import {
   CHAINS,
   CONDITIONAL_ORDER_REGISTRY_ABI,
   ELYSIUM_FAST_BRIDGE_ABI,
+  ELYSIUM_MAINNET_CONTRACTS,
+  PAPERTRADE_DEPOSIT_PROXY_FACTORY_ABI,
+  PAPERTRADE_MAINNET_CONTRACTS,
   type MarketSymbol,
   type NetworkMode
 } from "@epb/sdk";
@@ -32,7 +35,22 @@ function parseAddr(val: string | undefined): Address | null {
   return val as Address;
 }
 
-export function getDeployedElysiumAddresses(): DeployedElysiumAddresses {
+export function getDeployedElysiumAddresses(
+  network: NetworkMode = "mainnet"
+): DeployedElysiumAddresses {
+  if (network === "mainnet") {
+    return {
+      // Strictly Mainnet-only env vars — never leak Testnet 99801 addresses onto Mainnet 99901
+      usdc:
+        parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_USDC_ADDRESS) ??
+        (ELYSIUM_MAINNET_CONTRACTS.usdc as Address),
+      fastBridge: parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_FAST_BRIDGE_ADDRESS),
+      orderRegistry: parseAddr(
+        import.meta.env.VITE_ELYSIUM_MAINNET_CONDITIONAL_ORDER_REGISTRY_ADDRESS
+      ),
+      builderTracker: parseAddr(import.meta.env.VITE_ELYSIUM_MAINNET_BUILDER_FEE_TRACKER_ADDRESS)
+    };
+  }
   return {
     usdc: parseAddr(import.meta.env.VITE_ELYSIUM_USDC_ADDRESS),
     fastBridge: parseAddr(import.meta.env.VITE_ELYSIUM_FAST_BRIDGE_ADDRESS),
@@ -41,7 +59,7 @@ export function getDeployedElysiumAddresses(): DeployedElysiumAddresses {
   };
 }
 
-const MOCK_USDC_ABI = [
+const ERC20_USDC_ABI = [
   {
     type: "function",
     name: "balanceOf",
@@ -68,8 +86,19 @@ const MOCK_USDC_ABI = [
       { name: "amount", type: "uint256" }
     ],
     outputs: [{ name: "", type: "bool" }]
+  },
+  {
+    type: "function",
+    name: "transfer",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" }
+    ],
+    outputs: [{ name: "", type: "bool" }]
   }
 ] as const;
+const MOCK_USDC_ABI = ERC20_USDC_ABI;
 
 export function getTargetElysiumChain(network: NetworkMode) {
   return network === "mainnet" ? CHAINS.elysiumMainnet : CHAINS.elysiumTestnet;
@@ -311,4 +340,121 @@ export async function cancelOrdersOnChain(params: {
         });
 
   return sendEip1193Tx(params.user, params.registryAddress, data, params.network);
+}
+
+/**
+ * Resolves the user's real deterministic Papertrade Deposit Proxy address directly from
+ * `DepositProxyFactory.computeProxyAddress(user)` on HyperEVM Mainnet (Chain 999).
+ */
+export async function readPapertradeDepositProxy(user: Address): Promise<Address> {
+  const client = createPublicClient({ transport: http(CHAINS.hyperEvmMainnet.rpcUrl) });
+  const proxy = (await client.readContract({
+    address: PAPERTRADE_MAINNET_CONTRACTS.depositProxyFactory as Address,
+    abi: PAPERTRADE_DEPOSIT_PROXY_FACTORY_ABI,
+    functionName: "computeProxyAddress",
+    args: [user]
+  })) as Address;
+  return proxy;
+}
+
+/**
+ * Reads the user's live native USDC (6 decimals) balance on HyperEVM Mainnet (Chain 999).
+ */
+export async function readHyperEvmUsdcBalance(user: Address): Promise<number> {
+  const client = createPublicClient({ transport: http(CHAINS.hyperEvmMainnet.rpcUrl) });
+  const raw = (await client.readContract({
+    address: PAPERTRADE_MAINNET_CONTRACTS.usdc as Address,
+    abi: ERC20_USDC_ABI,
+    functionName: "balanceOf",
+    args: [user]
+  })) as bigint;
+  return Number(formatUnits(raw, 6));
+}
+
+/**
+ * Strictly ensures the browser wallet is switched to HyperEVM Mainnet (Chain 999) before
+ * executing any direct Mainnet Papertrade USDC deposit.
+ */
+export async function ensureHyperEvmMainnetChain(): Promise<number> {
+  if (!window.ethereum) {
+    throw new Error("No browser wallet detected");
+  }
+  const target = CHAINS.hyperEvmMainnet;
+  const currentHex = (await window.ethereum.request({ method: "eth_chainId" })) as string;
+  if (parseInt(currentHex, 16) === target.id) {
+    return target.id;
+  }
+
+  try {
+    await window.ethereum.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: target.hexId }]
+    });
+  } catch {
+    await window.ethereum.request({
+      method: "wallet_addEthereumChain",
+      params: [
+        {
+          chainId: target.hexId,
+          chainName: target.name,
+          nativeCurrency: target.nativeCurrency,
+          rpcUrls: [target.rpcUrl],
+          blockExplorerUrls: [target.explorerUrl]
+        }
+      ]
+    });
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: target.hexId }]
+      });
+    } catch {
+      // Verified strictly below
+    }
+  }
+
+  const verifyHex = (await window.ethereum.request({ method: "eth_chainId" })) as string;
+  const activeId = parseInt(verifyHex, 16);
+  if (activeId !== target.id) {
+    throw new Error(
+      `Wallet must be on ${target.name} (Chain ${target.id}) before signing. Current chain: ${activeId}.`
+    );
+  }
+  return activeId;
+}
+
+/**
+ * Executes a real non-custodial Mainnet USDC transfer on HyperEVM (Chain 999) directly
+ * to the user's verified Papertrade DepositProxyFactory address.
+ */
+export async function depositUsdcDirectOnHyperEvm(params: {
+  user: Address;
+  depositProxy: Address;
+  grossUsdc: number;
+}): Promise<Hex> {
+  if (!window.ethereum) {
+    throw new Error("No browser wallet detected");
+  }
+  await ensureHyperEvmMainnetChain();
+  const units = parseUnits(params.grossUsdc.toFixed(6), 6);
+  const transferData = encodeFunctionData({
+    abi: ERC20_USDC_ABI,
+    functionName: "transfer",
+    args: [params.depositProxy, units]
+  });
+
+  const txHash = (await window.ethereum.request({
+    method: "eth_sendTransaction",
+    params: [
+      {
+        from: params.user,
+        to: PAPERTRADE_MAINNET_CONTRACTS.usdc,
+        data: transferData
+      }
+    ]
+  })) as Hex;
+
+  const client = createPublicClient({ transport: http(CHAINS.hyperEvmMainnet.rpcUrl) });
+  await client.waitForTransactionReceipt({ hash: txHash, timeout: 45_000 });
+  return txHash;
 }

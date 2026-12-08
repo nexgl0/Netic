@@ -25,7 +25,7 @@ interface PersistedAccountState {
   history: ClosedPositionRecord[];
 }
 
-const DEFAULT_ACCOUNT_STATE: PersistedAccountState = {
+const TESTNET_DEFAULT_ACCOUNT_STATE: PersistedAccountState = {
   elysiumUsdc: 5_000,
   papertradeUsdc: 1_250,
   paperTokens: 0,
@@ -33,7 +33,18 @@ const DEFAULT_ACCOUNT_STATE: PersistedAccountState = {
   history: []
 };
 
-function loadAccountState(storageKey: string): PersistedAccountState | null {
+const MAINNET_DEFAULT_ACCOUNT_STATE: PersistedAccountState = {
+  elysiumUsdc: 0,
+  papertradeUsdc: 0,
+  paperTokens: 0,
+  positions: [],
+  history: []
+};
+
+function loadAccountState(
+  storageKey: string,
+  fallback: PersistedAccountState
+): PersistedAccountState | null {
   try {
     const raw = window.localStorage.getItem(storageKey);
     if (!raw) return null;
@@ -42,15 +53,15 @@ function loadAccountState(storageKey: string): PersistedAccountState | null {
       elysiumUsdc:
         typeof parsed.elysiumUsdc === "number" && Number.isFinite(parsed.elysiumUsdc)
           ? parsed.elysiumUsdc
-          : DEFAULT_ACCOUNT_STATE.elysiumUsdc,
+          : fallback.elysiumUsdc,
       papertradeUsdc:
         typeof parsed.papertradeUsdc === "number" && Number.isFinite(parsed.papertradeUsdc)
           ? parsed.papertradeUsdc
-          : DEFAULT_ACCOUNT_STATE.papertradeUsdc,
+          : fallback.papertradeUsdc,
       paperTokens:
         typeof parsed.paperTokens === "number" && Number.isFinite(parsed.paperTokens)
           ? parsed.paperTokens
-          : DEFAULT_ACCOUNT_STATE.paperTokens,
+          : fallback.paperTokens,
       positions: Array.isArray(parsed.positions) ? parsed.positions : [],
       history: Array.isArray(parsed.history) ? parsed.history : []
     };
@@ -61,18 +72,20 @@ function loadAccountState(storageKey: string): PersistedAccountState | null {
 
 export function App() {
   const network: NetworkMode =
-    import.meta.env.VITE_EPB_NETWORK === "mainnet" ? "mainnet" : "testnet";
+    import.meta.env.VITE_EPB_NETWORK === "testnet" ? "testnet" : "mainnet";
+  const initialAccountState =
+    network === "mainnet" ? MAINNET_DEFAULT_ACCOUNT_STATE : TESTNET_DEFAULT_ACCOUNT_STATE;
   const [activeTab, setActiveTab] = useState<"terminal" | "wallet" | "risk" | "docs">("terminal");
   const [selectedMarket, setSelectedMarket] = useState<MarketSymbol>("BTC");
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
 
-  const [elysiumUsdc, setElysiumUsdc] = useState(DEFAULT_ACCOUNT_STATE.elysiumUsdc);
-  const [papertradeUsdc, setPapertradeUsdc] = useState(DEFAULT_ACCOUNT_STATE.papertradeUsdc);
+  const [elysiumUsdc, setElysiumUsdc] = useState(initialAccountState.elysiumUsdc);
+  const [papertradeUsdc, setPapertradeUsdc] = useState(initialAccountState.papertradeUsdc);
   const [queuedUsdc] = useState(0);
-  const [paperTokens, setPaperTokens] = useState(DEFAULT_ACCOUNT_STATE.paperTokens);
-  const [positions, setPositions] = useState<OpenPosition[]>(DEFAULT_ACCOUNT_STATE.positions);
-  const [history, setHistory] = useState<ClosedPositionRecord[]>(DEFAULT_ACCOUNT_STATE.history);
+  const [paperTokens, setPaperTokens] = useState(initialAccountState.paperTokens);
+  const [positions, setPositions] = useState<OpenPosition[]>(initialAccountState.positions);
+  const [history, setHistory] = useState<ClosedPositionRecord[]>(initialAccountState.history);
   const [lastEventBanner, setLastEventBanner] = useState<{
     kind: "liq" | "tp" | "sl" | "manual";
     text: string;
@@ -99,7 +112,7 @@ export function App() {
       setHydratedKey(null);
       return;
     }
-    const saved = loadAccountState(accountStorageKey);
+    const saved = loadAccountState(accountStorageKey, initialAccountState);
     if (saved) {
       setElysiumUsdc(saved.elysiumUsdc);
       setPapertradeUsdc(saved.papertradeUsdc);
@@ -107,11 +120,11 @@ export function App() {
       setPositions(saved.positions);
       setHistory(saved.history);
     } else {
-      setElysiumUsdc(DEFAULT_ACCOUNT_STATE.elysiumUsdc);
-      setPapertradeUsdc(DEFAULT_ACCOUNT_STATE.papertradeUsdc);
-      setPaperTokens(DEFAULT_ACCOUNT_STATE.paperTokens);
-      setPositions(DEFAULT_ACCOUNT_STATE.positions);
-      setHistory(DEFAULT_ACCOUNT_STATE.history);
+      setElysiumUsdc(initialAccountState.elysiumUsdc);
+      setPapertradeUsdc(initialAccountState.papertradeUsdc);
+      setPaperTokens(initialAccountState.paperTokens);
+      setPositions(initialAccountState.positions);
+      setHistory(initialAccountState.history);
     }
     setHydratedKey(accountStorageKey);
   }, [accountStorageKey]);

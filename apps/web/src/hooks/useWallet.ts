@@ -9,7 +9,7 @@ import {
 } from "@epb/sdk";
 import type { Address, Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { ensureElysiumChain } from "../lib/elysiumContracts";
+import { ensureElysiumChain, readPapertradeDepositProxy } from "../lib/elysiumContracts";
 
 /** Netic strict security default: 24-hour Session Key TTL (within Papertrade's 30-day max). */
 export const NETIC_SESSION_TTL_SECONDS = 24 * 60 * 60;
@@ -204,6 +204,29 @@ export function useWallet(network: NetworkMode) {
       eth.removeListener?.("accountsChanged", handleAccountsChanged);
     };
   }, []);
+
+  // Resolve the user's real on-chain Papertrade Deposit Proxy from HyperEVM Mainnet (999)
+  // `DepositProxyFactory.computeProxyAddress(user)` so Mainnet deposits never use a demo hash.
+  useEffect(() => {
+    if (!state.address || state.isDemo || network !== "mainnet") return;
+    let cancelled = false;
+    void readPapertradeDepositProxy(state.address)
+      .then((liveProxy) => {
+        if (!cancelled) {
+          setState((s) =>
+            s.address && s.address.toLowerCase() === state.address?.toLowerCase()
+              ? { ...s, depositProxy: liveProxy }
+              : s
+          );
+        }
+      })
+      .catch(() => {
+        // Keep current proxy if HyperEVM RPC transiently fails
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.address, state.isDemo, network]);
 
   const connectWallet = useCallback(async (): Promise<Address | null> => {
     setState((s) => ({ ...s, connecting: true, error: null }));

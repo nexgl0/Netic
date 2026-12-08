@@ -72,7 +72,7 @@ export function TradingPanel({
   const [tpPctStr, setTpPctStr] = useState("0.50");
   const [customSlStr, setCustomSlStr] = useState("");
 
-  const deployed = getDeployedElysiumAddresses();
+  const deployed = getDeployedElysiumAddresses(network);
   const canRecordOnChain = Boolean(deployed.orderRegistry && walletAddress && !isDemoWallet);
 
   const marketCfg = PAPERTRADE_MARKETS[market];

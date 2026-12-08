@@ -69,7 +69,7 @@ export function PositionsTable({
   const [editError, setEditError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  const deployed = getDeployedElysiumAddresses();
+  const deployed = getDeployedElysiumAddresses(network);
   const explorerUrl =
     network === "mainnet" ? CHAINS.elysiumMainnet.explorerUrl : CHAINS.elysiumTestnet.explorerUrl;
 
