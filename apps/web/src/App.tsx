@@ -390,6 +390,8 @@ export function App() {
         network={network}
         ticks={ticks}
         onEnterTrade={() => navigate("terminal")}
+        onEnterWallet={() => navigate("wallet")}
+        onEnterDashboard={() => navigate("risk")}
       />
     );
   }
