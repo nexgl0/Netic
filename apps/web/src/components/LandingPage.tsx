@@ -6,7 +6,6 @@ interface LandingPageProps {
   network: NetworkMode;
   ticks: Record<MarketSymbol, LiveBboTick>;
   onEnterTrade: () => void;
-  onEnterDocs: () => void;
 }
 
 interface MiniCandle {
@@ -106,7 +105,7 @@ function AsciiTerrainCanvas() {
   return <canvas ref={canvasRef} className="landing-ascii-canvas" aria-hidden="true" />;
 }
 
-export function LandingPage({ network, ticks, onEnterTrade, onEnterDocs }: LandingPageProps) {
+export function LandingPage({ network, ticks, onEnterTrade }: LandingPageProps) {
   const btc = ticks.BTC;
   const eth = ticks.ETH;
 
@@ -258,7 +257,7 @@ export function LandingPage({ network, ticks, onEnterTrade, onEnterDocs }: Landi
         <section className="landing-hero">
           <div className="landing-wordmark-row">
             <h1 className="landing-wordmark">
-              netic<span className="landing-underscore" aria-hidden="true" />
+              Netic<span className="landing-underscore" aria-hidden="true" />
             </h1>
           </div>
 
@@ -275,9 +274,6 @@ export function LandingPage({ network, ticks, onEnterTrade, onEnterDocs }: Landi
           <div className="landing-cta-row">
             <button type="button" className="landing-btn landing-btn-primary" onClick={onEnterTrade}>
               [ TRADE ]
-            </button>
-            <button type="button" className="landing-btn" onClick={onEnterDocs}>
-              [ DOCS ]
             </button>
           </div>
         </section>
@@ -301,12 +297,11 @@ export function LandingPage({ network, ticks, onEnterTrade, onEnterDocs }: Landi
             <div className="lp-topbar">
               <div className="lp-topbar-left">
                 <span className="lp-brand">
-                  netic<span className="lp-brand-bar" />
+                  Netic<span className="lp-brand-bar" />
                 </span>
                 <span className="lp-nav active">Trade</span>
                 <span className="lp-nav">Wallet</span>
                 <span className="lp-nav">Dashboard</span>
-                <span className="lp-nav">Docs</span>
               </div>
               <div className="lp-topbar-right">
                 <span className="lp-chip">Deposit</span>
@@ -334,7 +329,7 @@ export function LandingPage({ network, ticks, onEnterTrade, onEnterDocs }: Landi
 
                 <div className="lp-chart-canvas">
                   <span className="lp-watermark" aria-hidden="true">
-                    netic
+                    Netic
                   </span>
                   <svg viewBox={`0 0 ${chartW} ${chartH}`} className="lp-svg" preserveAspectRatio="none">
                     {[0.2, 0.5, 0.8].map((f) => (
